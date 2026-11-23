@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
       to?: string | string[];
       message?: string;
       senderId?: string;
-      provider?: 'yoola' | 'twilio' | 'termii' | 'mock';
+      provider?: 'pindo' | 'yoola' | 'twilio' | 'termii' | 'mock';
     };
 
     if (!body.to) {
