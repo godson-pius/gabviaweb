@@ -11,7 +11,7 @@ const TIMEOUT_MS = 25000;
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
-    const { messages } = body;
+    const { messages, targetLanguage } = body;
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json(
@@ -20,11 +20,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const lang =
+      typeof targetLanguage === "string" && targetLanguage.trim()
+        ? targetLanguage.trim()
+        : "English";
+
     const chatHistory = messages
       .map((m: { sender?: string; content?: string }) => `${m.sender || "User"}: ${m.content || ""}`)
       .join("\n");
 
-    const promptText = `Summarize the following chat conversation history into a clear, informative summary.
+    const systemPrompt = `You are Gabvia's AI Conversation Assistant. Provide clear, professional, and well-structured summaries of chat conversations. Always write the entire summary—including all headings and bullet points—naturally in ${lang}.`;
+
+    const promptText = `Summarize the following chat conversation history into a clear, informative summary written entirely in ${lang} (regardless of the language(s) used in the messages).
 Focus on the main topics discussed, decisions made, and important details.
 Keep it structured, concise, and easy to read.
 
@@ -44,7 +51,7 @@ ${chatHistory}`;
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptText }] }],
             systemInstruction: {
-              parts: [{ text: "You are Gabvia's AI Conversation Assistant. Provide clear, professional, and well-structured summaries of chat conversations." }],
+              parts: [{ text: systemPrompt }],
             },
             generationConfig: {
               temperature: 0.3,
@@ -84,7 +91,7 @@ ${chatHistory}`;
             messages: [
               {
                 role: "system",
-                content: "You are Gabvia's AI Conversation Assistant. Provide clear, professional, and well-structured summaries of chat conversations.",
+                content: systemPrompt,
               },
               { role: "user", content: promptText },
             ],

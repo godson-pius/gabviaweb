@@ -112,7 +112,8 @@ export async function translateText(
 }
 
 export async function summarizeMessages(
-  messages: { sender: string; content: string }[]
+  messages: { sender: string; content: string }[],
+  targetLanguage?: string
 ): Promise<string | null> {
   if (!messages || messages.length === 0) return null;
 
@@ -120,7 +121,7 @@ export async function summarizeMessages(
     const res = await fetch("/api/summarize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({ messages, targetLanguage }),
     });
 
     if (res.ok) {

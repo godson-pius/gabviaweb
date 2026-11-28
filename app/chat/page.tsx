@@ -31,6 +31,7 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   Circle,
   Coins,
@@ -157,6 +158,8 @@ export default function ChatPage() {
 
   // Settings & Security Modals
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsLangSearch, setSettingsLangSearch] = useState("");
+  const [isSettingsLangOpen, setIsSettingsLangOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [backupPin, setBackupPin] = useState("");
@@ -519,7 +522,10 @@ export default function ChatPage() {
         return;
       }
 
-      const res = await summarizeMessages(messagesToSummarize);
+      const res = await summarizeMessages(
+        messagesToSummarize,
+        profile?.native_language || "English"
+      );
       setSummaryText(res || "Could not generate summary at this time. Please try again later.");
     } catch (err: any) {
       setSummaryText("Failed to generate summary: " + (err?.message || "Unknown error"));
@@ -2116,24 +2122,90 @@ export default function ChatPage() {
                 </div>
               </div>
 
-              {/* Native Language Select */}
+              {/* Native Language Searchable Picker */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
                   Your Native Language
                 </label>
-                <div className="relative rounded-2xl bg-slate-950 border border-slate-800">
-                  <Globe className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5 pointer-events-none" />
-                  <select
-                    value={profile?.native_language || "English"}
-                    onChange={(e) => updateLanguage(e.target.value)}
-                    className="w-full bg-transparent pl-10 pr-4 py-3 text-sm text-white rounded-2xl appearance-none cursor-pointer focus:outline-none"
+                <div className="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSettingsLangOpen((v) => !v);
+                      setSettingsLangSearch("");
+                    }}
+                    className="w-full flex items-center justify-between px-3.5 py-3 text-sm text-white cursor-pointer hover:bg-slate-900/60 transition-colors"
                   >
-                    {LANGUAGES.map((l) => (
-                      <option key={l.value} value={l.value} className="bg-slate-900 text-white">
-                        {l.label}
-                      </option>
-                    ))}
-                  </select>
+                    <span className="flex items-center gap-2.5">
+                      <Globe className="w-4 h-4 text-sky-400" />
+                      <span className="font-medium">
+                        {LANGUAGES.find((l) => l.value === (profile?.native_language || "English"))?.label ||
+                          profile?.native_language ||
+                          "English"}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform ${
+                        isSettingsLangOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isSettingsLangOpen && (
+                    <div className="border-t border-slate-800 p-2.5 space-y-2 bg-slate-950">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={settingsLangSearch}
+                          onChange={(e) => setSettingsLangSearch(e.target.value)}
+                          placeholder="Search languages..."
+                          autoFocus
+                          className="w-full bg-slate-900 border border-slate-700/80 focus:border-sky-500 rounded-xl pl-8 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                        />
+                        {settingsLangSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setSettingsLangSearch("")}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-48 overflow-y-auto space-y-0.5 pr-1">
+                        {LANGUAGES.filter((l) => {
+                          const q = settingsLangSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            l.label.toLowerCase().includes(q) ||
+                            l.value.toLowerCase().includes(q)
+                          );
+                        }).map((l) => {
+                          const isSelected = (profile?.native_language || "English") === l.value;
+                          return (
+                            <button
+                              key={l.value}
+                              type="button"
+                              onClick={() => {
+                                updateLanguage(l.value);
+                                setIsSettingsLangOpen(false);
+                                setSettingsLangSearch("");
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
+                                isSelected
+                                  ? "bg-sky-500/15 text-sky-300 font-semibold"
+                                  : "text-slate-200 hover:bg-slate-800/80"
+                              }`}
+                            >
+                              <span>{l.label}</span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">
                   Incoming messages will be translated into this language.
