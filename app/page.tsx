@@ -3,21 +3,22 @@
 import { AppWorkflow3D } from "@/components/landing/AppWorkflow3D";
 // import { UgandaIndependenceHero } from "@/components/landing/UgandaIndependenceHero";
 // import { ZambiaIndependenceHero } from "@/components/landing/ZambiaIndependenceHero";
-import { MauritaniaIndependenceHero } from "@/components/landing/MauritaniaIndependenceHero";
+// import { MauritaniaIndependenceHero } from "@/components/landing/MauritaniaIndependenceHero";
 import { GabviaHero } from "@/components/landing/GabviaHero";
 import { GooglePlayIcon, Icon, PLAY_STORE_URL } from "@/components/landing/shared";
+import { StudioHero } from "@/components/landing/StudioHero";
 import { SupportFeedback3D } from "@/components/landing/SupportFeedback3D";
-import Image from "next/image";
-import Link from "next/link";
-import React, { useEffect, useState, useRef } from "react";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
 import {
-  ChevronDown,
-  Layers,
-  HelpCircle,
   Activity,
+  ChevronDown,
+  HelpCircle,
   Languages,
+  Layers,
 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 const FAQS = [
   {
@@ -46,7 +47,7 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
-  const [heroView, setHeroView] = useState<"mauritania" | "standard">("mauritania");
+  const [heroView, setHeroView] = useState<"christmas" | "standard">("christmas");
   const [activeDropdown, setActiveDropdown] = useState<"platform" | "tools" | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -88,37 +89,37 @@ export default function Home() {
       {/* 1. Top Announcement Bar */}
       <div
         className={`border-b sticky top-0 z-50 transition-colors backdrop-blur-md ${isDark
-          ? "border-emerald-500/30 bg-zinc-950/90 text-emerald-200"
-          : "border-emerald-200/80 bg-emerald-50/95 text-emerald-950"
+          ? "border-red-500/30 bg-zinc-950/90 text-red-200"
+          : "border-red-200/80 bg-red-50/95 text-red-950"
           }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 text-xs font-mono">
           <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
             <span className="flex h-2 w-2 relative flex-shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
             </span>
             <span
-              className={`font-semibold uppercase tracking-wider ${isDark ? "text-emerald-300" : "text-emerald-900"
+              className={`font-semibold uppercase tracking-wider ${isDark ? "text-amber-300" : "text-red-900"
                 }`}
             >
-              🇲🇷 [ MAURITANIA INDEPENDENCE DAY • 28 NOVEMBER 1960 ]
+              🎄 [ DECEMBER 1 • CHRISTMAS SEASON 2026 ]
             </span>
             <span className="text-zinc-500 hidden sm:inline">—</span>
             <span className={`${isDark ? "text-zinc-300" : "text-zinc-700"} truncate`}>
-              Celebrating 66 Years of Sovereignty • Honor, Fraternity, Justice.
+              Wishing you peace, joy &amp; warm multilingual conversations this holiday season.
             </span>
           </div>
 
           <div className="flex items-center gap-2 flex-shrink-0">
             <button
-              onClick={() => setHeroView((prev) => (prev === "mauritania" ? "standard" : "mauritania"))}
+              onClick={() => setHeroView((prev) => (prev === "christmas" ? "standard" : "christmas"))}
               className={`px-2.5 py-0.5 rounded text-[11px] font-semibold border transition-colors cursor-pointer ${isDark
-                ? "bg-emerald-950/50 text-emerald-400 border-emerald-800/60 hover:bg-emerald-900/60"
-                : "bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200"
+                ? "bg-red-950/50 text-amber-300 border-red-800/60 hover:bg-red-900/60"
+                : "bg-red-100 text-red-900 border-red-300 hover:bg-red-200"
                 }`}
             >
-              {heroView === "mauritania" ? "VIEW STANDARD HERO →" : "MAURITANIA CELEBRATION 🇲🇷 →"}
+              {heroView === "christmas" ? "VIEW STANDARD HERO →" : "CHRISTMAS HERO 🎄 →"}
             </button>
           </div>
         </div>
@@ -166,36 +167,32 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === "platform" ? null : "platform")}
-                className={`flex items-center gap-1.5 py-2 transition-colors ${
-                  activeDropdown === "platform"
-                    ? isDark ? "text-white" : "text-zinc-950"
-                    : isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
-                }`}
+                className={`flex items-center gap-1.5 py-2 transition-colors ${activeDropdown === "platform"
+                  ? isDark ? "text-white" : "text-zinc-950"
+                  : isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
+                  }`}
                 aria-expanded={activeDropdown === "platform"}
               >
                 <span>Platform</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    activeDropdown === "platform" ? "rotate-180" : ""
-                  }`}
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${activeDropdown === "platform" ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 
               {activeDropdown === "platform" && (
                 <div className="absolute top-full left-0 pt-2 z-50">
                   <div
-                    className={`w-72 rounded-2xl border p-2 shadow-2xl backdrop-blur-xl transition-all duration-150 animate-in fade-in slide-in-from-top-1 ${
-                      isDark
-                        ? "border-zinc-800 bg-zinc-950/95 shadow-zinc-950/80"
-                        : "border-zinc-200 bg-white/95 shadow-zinc-200/50"
-                    }`}
+                    className={`w-72 rounded-2xl border p-2 shadow-2xl backdrop-blur-xl transition-all duration-150 animate-in fade-in slide-in-from-top-1 ${isDark
+                      ? "border-zinc-800 bg-zinc-950/95 shadow-zinc-950/80"
+                      : "border-zinc-200 bg-white/95 shadow-zinc-200/50"
+                      }`}
                   >
                     <a
                       href="#features"
                       onClick={() => setActiveDropdown(null)}
-                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
-                        isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
-                      }`}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
+                        }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center flex-shrink-0 mt-0.5 border border-sky-500/20">
                         <Sparkles className="w-4 h-4" />
@@ -209,9 +206,8 @@ export default function Home() {
                     <a
                       href="#how-it-works"
                       onClick={() => setActiveDropdown(null)}
-                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
-                        isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
-                      }`}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
+                        }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center flex-shrink-0 mt-0.5 border border-emerald-500/20">
                         <Layers className="w-4 h-4" />
@@ -225,9 +221,8 @@ export default function Home() {
                     <a
                       href="#timeline"
                       onClick={() => setActiveDropdown(null)}
-                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
-                        isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
-                      }`}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
+                        }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center flex-shrink-0 mt-0.5 border border-indigo-500/20">
                         <Activity className="w-4 h-4" />
@@ -241,9 +236,8 @@ export default function Home() {
                     <a
                       href="#faq"
                       onClick={() => setActiveDropdown(null)}
-                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
-                        isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
-                      }`}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
+                        }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center flex-shrink-0 mt-0.5 border border-amber-500/20">
                         <HelpCircle className="w-4 h-4" />
@@ -267,36 +261,32 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === "tools" ? null : "tools")}
-                className={`flex items-center gap-1.5 py-2 transition-colors ${
-                  activeDropdown === "tools"
-                    ? isDark ? "text-white" : "text-zinc-950"
-                    : isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
-                }`}
+                className={`flex items-center gap-1.5 py-2 transition-colors ${activeDropdown === "tools"
+                  ? isDark ? "text-white" : "text-zinc-950"
+                  : isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
+                  }`}
                 aria-expanded={activeDropdown === "tools"}
               >
                 <span>Tools &amp; Apps</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    activeDropdown === "tools" ? "rotate-180" : ""
-                  }`}
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${activeDropdown === "tools" ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 
               {activeDropdown === "tools" && (
                 <div className="absolute top-full left-0 pt-2 z-50">
                   <div
-                    className={`w-80 rounded-2xl border p-2 shadow-2xl backdrop-blur-xl transition-all duration-150 animate-in fade-in slide-in-from-top-1 ${
-                      isDark
-                        ? "border-zinc-800 bg-zinc-950/95 shadow-zinc-950/80"
-                        : "border-zinc-200 bg-white/95 shadow-zinc-200/50"
-                    }`}
+                    className={`w-80 rounded-2xl border p-2 shadow-2xl backdrop-blur-xl transition-all duration-150 animate-in fade-in slide-in-from-top-1 ${isDark
+                      ? "border-zinc-800 bg-zinc-950/95 shadow-zinc-950/80"
+                      : "border-zinc-200 bg-white/95 shadow-zinc-200/50"
+                      }`}
                   >
                     <Link
                       href="/chat"
                       onClick={() => setActiveDropdown(null)}
-                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
-                        isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
-                      }`}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
+                        }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center flex-shrink-0 mt-0.5 border border-sky-500/20">
                         <Sparkles className="w-4 h-4" />
@@ -315,9 +305,8 @@ export default function Home() {
                     <Link
                       href="/translator"
                       onClick={() => setActiveDropdown(null)}
-                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
-                        isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
-                      }`}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
+                        }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center flex-shrink-0 mt-0.5 border border-emerald-500/20">
                         <Languages className="w-4 h-4" />
@@ -338,9 +327,8 @@ export default function Home() {
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => setActiveDropdown(null)}
-                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${
-                        isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
-                      }`}
+                      className={`flex items-start gap-3 p-2.5 rounded-xl transition-colors ${isDark ? "hover:bg-zinc-900/80 text-zinc-300 hover:text-white" : "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950"
+                        }`}
                     >
                       <div className="w-8 h-8 rounded-lg bg-zinc-800 text-zinc-300 flex items-center justify-center flex-shrink-0 mt-0.5 border border-zinc-700">
                         <GooglePlayIcon size={16} />
@@ -358,15 +346,13 @@ export default function Home() {
             {/* 3. Direct Link: Blog */}
             <Link
               href="/blog"
-              className={`${
-                isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
-              } transition-colors flex items-center gap-1.5`}
+              className={`${isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
+                } transition-colors flex items-center gap-1.5`}
             >
               <span>Blog</span>
               <span
-                className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${
-                  isDark ? "bg-zinc-900 text-zinc-400 border-zinc-800" : "bg-zinc-100 text-zinc-600 border-zinc-200"
-                }`}
+                className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${isDark ? "bg-zinc-900 text-zinc-400 border-zinc-800" : "bg-zinc-100 text-zinc-600 border-zinc-200"
+                  }`}
               >
                 NEW
               </span>
@@ -375,9 +361,8 @@ export default function Home() {
             {/* 4. Direct Link: Support */}
             <Link
               href="/support"
-              className={`${
-                isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
-              } transition-colors`}
+              className={`${isDark ? "text-zinc-400 hover:text-white" : "text-zinc-600 hover:text-zinc-950"
+                } transition-colors`}
             >
               Support
             </Link>
@@ -560,7 +545,7 @@ export default function Home() {
                 onClick={() => setMenuOpen(false)}
                 className={`w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-all shadow-sm ${isDark
                   ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-sky-950/40"
-                  : "bg-gradient-to-r from-blue-600 to-sky-600 text-white shadow-blue-500/20"
+                  : "bg-gradient-to-r from-blue-600 to-sky-600 text-black shadow-blue-500/20"
                   }`}
               >
                 <Icon name="spark" size={14} />
@@ -572,10 +557,10 @@ export default function Home() {
       </header>
 
       {/* ========================================================================= */}
-      {/* 3. HERO SECTION (MAURITANIA INDEPENDENCE CELEBRATION — 28 NOVEMBER 1960)  */}
+      {/* 3. HERO SECTION (CHRISTMAS 3D STUDIO HERO / STANDARD GABVIA TOGGLE)       */}
       {/* ========================================================================= */}
-      {heroView === "mauritania" ? (
-        <MauritaniaIndependenceHero isDark={isDark} theme={theme} />
+      {heroView === "christmas" ? (
+        <StudioHero isDark={isDark} theme={theme} />
       ) : (
         <GabviaHero isDark={isDark} theme={theme} />
       )}
