@@ -296,7 +296,7 @@ export function SupportFeedback3D({ theme = "dark", className = "" }: SupportFee
 
   return (
     <section
-      className={`relative overflow-hidden py-24 sm:py-28 transition-colors border-b ${
+      className={`relative overflow-hidden py-16 sm:py-24 lg:py-28 transition-colors border-b ${
         isDark
           ? "bg-[#08080c] border-zinc-800/80 text-white"
           : "bg-[#f8fafc] border-zinc-200/80 text-zinc-900"
@@ -391,7 +391,7 @@ export function SupportFeedback3D({ theme = "dark", className = "" }: SupportFee
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
               <Link
                 href="/support"
-                className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-base shadow-xl shadow-cyan-500/25 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
+                className="group relative inline-flex items-center justify-center gap-2.5 sm:gap-3 px-5 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm sm:text-base shadow-xl shadow-cyan-500/25 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
               >
                 <span>Send Support Query or Feedback</span>
                 <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />

@@ -9,6 +9,7 @@ import {
   MAX_MESSAGE_LENGTH,
 } from "@/lib/constants";
 import { translateText, transcribeAudio } from "@/lib/translation";
+import { speakWithElevenLabs, stopSpeaking } from "@/lib/tts";
 import { useAuth } from "@/context/AuthContext";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
 import {
@@ -192,29 +193,33 @@ export function QuickTranslatorModal({
     }
   };
 
-  const speakText = () => {
-    if (!translatedText || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  useEffect(() => {
+    if (!isOpen) {
+      stopSpeaking();
+      setIsPlayingTTS(false);
+    }
+    return () => {
+      stopSpeaking();
+    };
+  }, [isOpen]);
 
-    if (window.speechSynthesis.speaking) {
-      window.speechSynthesis.cancel();
+  const speakText = () => {
+    if (!translatedText || typeof window === "undefined") return;
+
+    if (isPlayingTTS) {
+      stopSpeaking();
       setIsPlayingTTS(false);
       return;
     }
 
-    const meta = getLanguageMetadata(toLang);
-    const utterance = new SpeechSynthesisUtterance(translatedText);
-    utterance.lang = meta.speechCode || "en-US";
-    utterance.rate = 0.95;
-
-    const voices = window.speechSynthesis.getVoices();
-    const matched = voices.find((v) => v.lang === meta.speechCode || v.lang.startsWith(meta.code));
-    if (matched) utterance.voice = matched;
-
-    utterance.onstart = () => setIsPlayingTTS(true);
-    utterance.onend = () => setIsPlayingTTS(false);
-    utterance.onerror = () => setIsPlayingTTS(false);
-
-    window.speechSynthesis.speak(utterance);
+    void speakWithElevenLabs({
+      text: translatedText,
+      langName: toLang,
+      tone: "auto",
+      onStart: () => setIsPlayingTTS(true),
+      onEnd: () => setIsPlayingTTS(false),
+      onError: () => setIsPlayingTTS(false),
+    });
   };
 
   const startRecording = async () => {

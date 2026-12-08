@@ -1,42 +1,44 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { Sparkles } from "@/components/ui/GabviaSparkIcon";
+import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
 import { useAuth } from "@/context/AuthContext";
 import {
-  LANGUAGES,
-  LANGUAGE_METADATA,
-  POPULAR_LANGUAGES,
   getLanguageMetadata,
+  LANGUAGES,
   MAX_MESSAGE_LENGTH,
+  POPULAR_LANGUAGES
 } from "@/lib/constants";
-import { translateText, transcribeAudio } from "@/lib/translation";
-import { Sparkles } from "@/components/ui/GabviaSparkIcon";
+import { transcribeAudio, translateText } from "@/lib/translation";
 import {
-  Globe,
+  DEFAULT_WEB_VOICE_ID,
+  speakWithElevenLabs,
+  stopSpeaking,
+  WEB_ELEVENLABS_VOICES,
+  type SpeechTone,
+} from "@/lib/tts";
+import {
   ArrowLeftRight,
+  Check,
+  ChevronDown,
+  Coins,
+  Copy,
+  Globe,
+  History,
+  Loader2,
+  MessageSquare,
   Mic,
   MicOff,
+  Search,
+  Trash2,
   Volume2,
   VolumeX,
-  Copy,
-  Check,
-  Trash2,
-  X,
-  Search,
-  Coins,
-  MessageSquare,
-  ArrowLeft,
-  Share2,
-  History,
-  RotateCcw,
-  Loader2,
-  ChevronDown,
-  Gift,
-  ExternalLink,
+  X
 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 interface TranslationHistoryItem {
   id: string;
@@ -68,13 +70,21 @@ export default function TranslatorPage() {
   // Audio Playback / TTS State
   const [isPlayingTTS, setIsPlayingTTS] = useState(false);
   const [isPlayingSourceTTS, setIsPlayingSourceTTS] = useState(false);
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>(DEFAULT_WEB_VOICE_ID);
+  const [selectedTone, setSelectedTone] = useState<SpeechTone>("auto");
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   // UI / Modal States
   const [activePicker, setActivePicker] = useState<"from" | "to" | null>(null);
   const [pickerSearch, setPickerSearch] = useState("");
   const [copiedTarget, setCopiedTarget] = useState(false);
   const [copiedSource, setCopiedSource] = useState(false);
-  const [autoTranslate, setAutoTranslate] = useState(true);
+  const [autoTranslate, setAutoTranslate] = useState(false);
 
   // History State
   const [history, setHistory] = useState<TranslationHistoryItem[]>([]);
@@ -96,8 +106,43 @@ export default function TranslatorPage() {
     deductPointsRef.current = deductPoints;
   }, [user, gabPoints, deductPoints]);
 
+  // Pre-fill from URL query parameters (?text=...&to=...&from=...)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qText = params.get("text");
+    const qTo = params.get("to");
+    const qFrom = params.get("from");
+
+    const resolveLangName = (codeOrName: string): string | null => {
+      const lower = codeOrName.trim().toLowerCase();
+      const byExact = LANGUAGES.find((l) => l.value.toLowerCase() === lower);
+      if (byExact) return byExact.value;
+      const byCode = LANGUAGES.find(
+        (l) => getLanguageMetadata(l.value).code.toLowerCase() === lower
+      );
+      return byCode ? byCode.value : null;
+    };
+
+    if (qFrom) {
+      const resolved = resolveLangName(qFrom);
+      if (resolved) setFromLang(resolved);
+    }
+    if (qTo) {
+      const resolved = resolveLangName(qTo);
+      if (resolved) setToLang(resolved);
+    }
+    if (qText) {
+      setSourceText(qText.slice(0, MAX_MESSAGE_LENGTH));
+    }
+  }, []);
+
   // Set default source language to user's native language if available
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("to") || params.get("from")) return;
+    }
     if (profile?.native_language && LANGUAGES.some((l) => l.value === profile.native_language)) {
       setFromLang(profile.native_language);
       if (profile.native_language === "Kinyarwanda") {
@@ -137,7 +182,7 @@ export default function TranslatorPage() {
     setHistory([]);
     try {
       localStorage.removeItem("gabvia_translator_history");
-    } catch (e) {}
+    } catch (e) { }
   };
 
   // Perform translation
@@ -246,50 +291,41 @@ export default function TranslatorPage() {
     }
   };
 
-  // Text to Speech
+  // Expressive Text to Speech (ElevenLabs via /api/tts with automatic browser fallback)
   const speakText = (text: string, langName: string, isSource: boolean = false) => {
-    if (!text || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (!text || typeof window === "undefined") return;
 
-    if (window.speechSynthesis.speaking) {
-      window.speechSynthesis.cancel();
-      if (isSource) setIsPlayingSourceTTS(false);
-      else setIsPlayingTTS(false);
+    if ((isSource && isPlayingSourceTTS) || (!isSource && isPlayingTTS)) {
+      stopSpeaking();
+      setIsPlayingSourceTTS(false);
+      setIsPlayingTTS(false);
       return;
     }
 
-    const meta = getLanguageMetadata(langName);
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = meta.speechCode || "en-US";
-    utterance.rate = 0.95;
+    setIsPlayingSourceTTS(false);
+    setIsPlayingTTS(false);
 
-    // Try finding matching voice
-    const voices = window.speechSynthesis.getVoices();
-    const matchedVoice = voices.find(
-      (v) =>
-        v.lang === meta.speechCode ||
-        v.lang.startsWith(meta.code) ||
-        v.name.toLowerCase().includes(langName.toLowerCase())
-    );
-    if (matchedVoice) {
-      utterance.voice = matchedVoice;
-    }
+    const voiceObj = WEB_ELEVENLABS_VOICES.find((v) => v.id === selectedVoiceId);
 
-    utterance.onstart = () => {
-      if (isSource) setIsPlayingSourceTTS(true);
-      else setIsPlayingTTS(true);
-    };
-
-    utterance.onend = () => {
-      if (isSource) setIsPlayingSourceTTS(false);
-      else setIsPlayingTTS(false);
-    };
-
-    utterance.onerror = () => {
-      if (isSource) setIsPlayingSourceTTS(false);
-      else setIsPlayingTTS(false);
-    };
-
-    window.speechSynthesis.speak(utterance);
+    void speakWithElevenLabs({
+      text,
+      langName,
+      voiceId: selectedVoiceId,
+      gender: voiceObj?.gender || "female",
+      tone: selectedTone,
+      onStart: () => {
+        if (isSource) setIsPlayingSourceTTS(true);
+        else setIsPlayingTTS(true);
+      },
+      onEnd: () => {
+        if (isSource) setIsPlayingSourceTTS(false);
+        else setIsPlayingTTS(false);
+      },
+      onError: () => {
+        if (isSource) setIsPlayingSourceTTS(false);
+        else setIsPlayingTTS(false);
+      },
+    });
   };
 
   // Voice Speech-to-Text Recording
@@ -406,12 +442,12 @@ export default function TranslatorPage() {
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch (e) {}
+      } catch (e) { }
     }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
       try {
         mediaRecorderRef.current.stop();
-      } catch (e) {}
+      } catch (e) { }
     }
     setIsRecording(false);
   };
@@ -453,98 +489,101 @@ export default function TranslatorPage() {
   const toMeta = getLanguageMetadata(toLang);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+    <div className="min-h-dvh overflow-x-clip bg-slate-950 text-white flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
       {/* Background ambient lighting */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="absolute -top-40 left-1/4 w-[600px] h-[600px] bg-sky-500/10 rounded-full blur-[140px]" />
-        <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[130px]" />
-        <div className="absolute bottom-0 left-1/3 w-[600px] h-[500px] bg-cyan-500/5 rounded-full blur-[150px]" />
+        <div className="absolute -top-40 left-1/4 w-[500px] h-[500px] bg-sky-500/10 rounded-full blur-[140px]" />
+        <div className="absolute top-1/3 -right-40 w-[420px] h-[420px] bg-blue-600/10 rounded-full blur-[130px]" />
+        <div className="absolute bottom-0 left-1/3 w-[500px] h-[420px] bg-cyan-500/5 rounded-full blur-[150px]" />
       </div>
 
-      {/* TOP HEADER */}
-      <header className="relative z-10 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-xl px-4 lg:px-8 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl overflow-hidden border border-slate-700/80 bg-slate-950 shadow-md">
+      {/* STICKY TOP HEADER */}
+      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden border border-slate-700/80 bg-slate-950 shadow-md shrink-0">
               <Image src="/logo.png" alt="Gabvia" width={36} height={36} className="w-full h-full object-cover" />
             </div>
-            <div>
-              <span className="font-extrabold text-lg tracking-tight text-white group-hover:text-sky-400 transition-colors flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-extrabold text-base sm:text-lg tracking-tight text-white group-hover:text-sky-400 transition-colors truncate">
                 Gabvia
-                <span className="px-2 py-0.5 text-[10px] uppercase font-bold tracking-wider rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30">
-                  Translator
-                </span>
+              </span>
+              <span className="px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] uppercase font-bold tracking-wider rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">
+                Translator
               </span>
             </div>
           </Link>
-        </div>
 
-        <div className="flex items-center gap-3">
-          {/* User Points Badge */}
-          {user && (
-            <div
-              title="Your available Gab Points"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold shadow-inner"
-            >
-              <Coins className="w-4 h-4 text-sky-400" />
-              <span>{gabPoints} GAB Points</span>
-            </div>
-          )}
-
-          {/* History Toggle */}
-          <button
-            onClick={() => setShowHistory(!showHistory)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-              showHistory
-                ? "bg-sky-500/20 border-sky-500/50 text-sky-300"
-                : "bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white"
-            }`}
-            title="Translation History"
-          >
-            <History className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">History</span>
-            {history.length > 0 && (
-              <span className="w-4 h-4 rounded-full bg-sky-500/20 text-[10px] flex items-center justify-center text-sky-400">
-                {history.length}
-              </span>
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* User Points Badge */}
+            {user && (
+              <div
+                title="Your available Gab Points"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-[11px] sm:text-xs font-semibold shadow-inner"
+              >
+                <Coins className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span>{gabPoints}</span>
+                <span className="hidden sm:inline">GAB Points</span>
+              </div>
             )}
-          </button>
 
-          {/* Back to Chat button */}
-          <Link
-            href="/chat"
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-xs sm:text-sm hover:from-sky-400 hover:to-blue-500 transition-all shadow-md shadow-blue-500/20"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span className="hidden sm:inline">Open Chat</span>
-          </Link>
+            {/* Install Gabvia PWA */}
+            <InstallPwaButton appName="Gabvia" variant="pill" isDark />
+
+            {/* History Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowHistory(!showHistory)}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl border text-xs font-semibold transition-all cursor-pointer ${showHistory
+                ? "bg-sky-500/20 border-sky-500/50 text-sky-300"
+                : "bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white"
+                }`}
+              title="Translation History"
+              aria-label="Toggle translation history"
+            >
+              <History className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <span className="hidden sm:inline">History</span>
+              {history.length > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-sky-500/20 text-[10px] flex items-center justify-center text-sky-400">
+                  {history.length}
+                </span>
+              )}
+            </button>
+
+            {/* Open Chat button */}
+            <Link
+              href="/chat"
+              className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 min-h-[36px] rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-xs sm:text-sm hover:from-sky-400 hover:to-blue-500 transition-all shadow-md shadow-blue-500/20"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span className="hidden sm:inline">Open Chat</span>
+            </Link>
+          </div>
         </div>
       </header>
 
       {/* MAIN CONTAINER */}
-      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 py-6 md:py-8 flex flex-col gap-6">
-        {/* Banner info */}
-        <div className="text-center md:text-left flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center justify-center md:justify-start gap-2.5">
-              <span>Gabvia Instant Multilingual Translator</span>
-              <span className="inline-flex p-1.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                <Sparkles className="w-5 h-5 text-sky-400" />
-              </span>
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-8 sm:py-6 md:py-8 flex flex-col gap-4 sm:gap-6">
+        {/* Desktop Header Banner (compact on mobile so workspace appears immediately above the fold) */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="hidden md:block">
+            <h1 className="text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
+              <span>Gabvia Instant Translator</span>
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl">
-              Translate text and voice across 40+ global & African languages powered by Gabvia AI neural models.
+            <p className="text-sm text-slate-400 mt-1 max-w-xl">
+              Translate text and voice across 40+ global &amp; African languages with expressive AI voices.
             </p>
           </div>
 
-          {/* Quick popular language chips */}
-          <div className="flex flex-wrap items-center justify-center md:justify-end gap-1.5">
-            <span className="text-xs font-semibold text-slate-500 mr-1">Popular:</span>
+          {/* Horizontal Scrollable Popular Languages Strip */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <span className="text-[11px] font-semibold text-slate-500 mr-0.5 shrink-0">Popular:</span>
             {POPULAR_LANGUAGES.slice(0, 6).map((lang) => {
               const meta = getLanguageMetadata(lang);
               return (
                 <button
                   key={lang}
+                  type="button"
                   onClick={() => {
                     if (fromLang === lang) {
                       setFromLang(toLang);
@@ -553,11 +592,10 @@ export default function TranslatorPage() {
                       setToLang(lang);
                     }
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
-                    toLang === lang
-                      ? "bg-sky-500/20 border-sky-500/50 text-sky-300 font-semibold"
-                      : "bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700"
-                  }`}
+                  className={`px-2.5 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer whitespace-nowrap shrink-0 ${toLang === lang
+                    ? "bg-sky-500/20 border-sky-500/50 text-sky-300 font-semibold"
+                    : "bg-slate-900/70 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700"
+                    }`}
                 >
                   <span className="mr-1">{meta.flag}</span>
                   {meta.name}
@@ -567,119 +605,119 @@ export default function TranslatorPage() {
           </div>
         </div>
 
-        {/* TRANSLATOR BOX */}
-        <div className="bg-slate-900/70 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-2xl flex flex-col gap-4">
-          {/* LANGUAGE SELECTOR BAR */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-2 rounded-2xl bg-slate-950/60 border border-slate-800/80">
-            {/* SOURCE LANGUAGE SELECTOR */}
-            <div className="flex-1 w-full flex items-center justify-between sm:justify-start gap-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 pl-2">From</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPickerSearch("");
-                  setActivePicker("from");
-                }}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700/80 hover:border-sky-500/50 hover:bg-slate-800/80 text-white font-semibold text-sm transition-all cursor-pointer shadow-sm group"
-              >
-                <span className="text-lg">{fromMeta.flag}</span>
-                <span>{fromLang}</span>
-                <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-sky-400 transition-colors" />
-              </button>
-            </div>
+        {/* TRANSLATOR WORKSPACE CARD */}
+        <div className="bg-slate-900/75 border border-slate-800/90 rounded-2xl sm:rounded-3xl p-3 sm:p-5 lg:p-6 shadow-2xl backdrop-blur-2xl flex flex-col gap-3 sm:gap-4">
+          {/* SINGLE-ROW LANGUAGE SELECTOR BAR (Works identically on Mobile & Desktop) */}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-3 p-1.5 sm:p-2 rounded-2xl bg-slate-950/70 border border-slate-800/80">
+            {/* SOURCE LANGUAGE BUTTON */}
+            <button
+              type="button"
+              onClick={() => {
+                setPickerSearch("");
+                setActivePicker("from");
+              }}
+              className="flex items-center justify-between gap-1.5 sm:gap-2.5 px-2.5 sm:px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/70 hover:border-sky-500/50 hover:bg-slate-800/80 text-white font-semibold text-xs sm:text-sm transition-all cursor-pointer shadow-sm group min-w-0"
+            >
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="text-base sm:text-lg shrink-0">{fromMeta.flag}</span>
+                <span className="truncate">{fromLang}</span>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 group-hover:text-sky-400 transition-colors shrink-0" />
+            </button>
 
             {/* SWAP BUTTON */}
             <button
               type="button"
               onClick={handleSwap}
               title="Swap languages"
-              className="p-2.5 rounded-full bg-slate-800 hover:bg-gradient-to-r hover:from-sky-500 hover:to-blue-600 text-slate-300 hover:text-white border border-slate-700 hover:border-sky-400 transition-all shadow-md active:scale-95 cursor-pointer group"
+              aria-label="Swap languages"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-800 hover:bg-gradient-to-r hover:from-sky-500 hover:to-blue-600 text-slate-300 hover:text-white border border-slate-700 hover:border-sky-400 flex items-center justify-center transition-all shadow-md active:scale-90 cursor-pointer group shrink-0"
             >
               <ArrowLeftRight className="w-4 h-4 transition-transform group-hover:rotate-180" />
             </button>
 
-            {/* TARGET LANGUAGE SELECTOR */}
-            <div className="flex-1 w-full flex items-center justify-between sm:justify-end gap-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">To</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPickerSearch("");
-                  setActivePicker("to");
-                }}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700/80 hover:border-sky-500/50 hover:bg-slate-800/80 text-sky-400 font-semibold text-sm transition-all cursor-pointer shadow-sm group"
-              >
-                <span className="text-lg">{toMeta.flag}</span>
-                <span>{toLang}</span>
-                <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-sky-400 transition-colors" />
-              </button>
-            </div>
+            {/* TARGET LANGUAGE BUTTON */}
+            <button
+              type="button"
+              onClick={() => {
+                setPickerSearch("");
+                setActivePicker("to");
+              }}
+              className="flex items-center justify-between gap-1.5 sm:gap-2.5 px-2.5 sm:px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/70 hover:border-sky-500/50 hover:bg-slate-800/80 text-sky-400 font-semibold text-xs sm:text-sm transition-all cursor-pointer shadow-sm group min-w-0"
+            >
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="text-base sm:text-lg shrink-0">{toMeta.flag}</span>
+                <span className="truncate">{toLang}</span>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 group-hover:text-sky-400 transition-colors shrink-0" />
+            </button>
           </div>
 
           {/* DUAL WORKSPACE: SOURCE & TARGET */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
             {/* SOURCE TEXT PANEL */}
-            <div className="flex flex-col rounded-2xl bg-slate-950/70 border border-slate-800 focus-within:border-sky-500/50 focus-within:ring-1 focus-within:ring-sky-500/20 transition-all p-4 min-h-[260px] relative">
-              <div className="flex items-center justify-between text-xs text-slate-500 pb-2 border-b border-slate-800/40 mb-2">
-                <span className="font-semibold text-slate-400 flex items-center gap-1.5">
+            <div className="flex flex-col rounded-2xl bg-slate-950/75 border border-slate-800 focus-within:border-sky-500/50 focus-within:ring-1 focus-within:ring-sky-500/20 transition-all p-3.5 sm:p-4 min-h-[170px] sm:min-h-[230px] lg:min-h-[280px] relative">
+              <div className="flex items-center justify-between text-xs text-slate-500 pb-2 border-b border-slate-800/50 mb-2">
+                <span className="font-semibold text-slate-400 flex items-center gap-1.5 truncate">
                   <span>{fromMeta.flag}</span>
                   <span>{fromLang}</span>
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {sourceText && (
                     <button
+                      type="button"
                       onClick={() => setSourceText("")}
-                      className="p-1 hover:text-rose-400 transition-colors cursor-pointer"
+                      className="p-1.5 -m-1 rounded-lg hover:bg-slate-800 hover:text-rose-400 transition-colors cursor-pointer"
                       title="Clear text"
+                      aria-label="Clear source text"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   )}
-                  <span>
-                    {sourceText.length} / {MAX_MESSAGE_LENGTH}
+                  <span className="tabular-nums text-[11px]">
+                    {sourceText.length}/{MAX_MESSAGE_LENGTH}
                   </span>
                 </div>
               </div>
 
-              {/* Textarea */}
+              {/* Textarea (16px text-base prevents iOS Safari zoom on focus) */}
               <textarea
                 value={sourceText}
                 onChange={(e) => setSourceText(e.target.value.slice(0, MAX_MESSAGE_LENGTH))}
-                placeholder={`Type, paste, or tap the microphone to translate from ${fromLang}...`}
-                className="w-full flex-1 bg-transparent resize-none text-white placeholder-slate-600 focus:outline-none text-base leading-relaxed"
-                rows={6}
+                placeholder={`Type, paste, or tap Voice to speak in ${fromLang}...`}
+                className="w-full flex-1 bg-transparent resize-none text-white placeholder-slate-500 focus:outline-none text-base leading-relaxed"
+                rows={4}
               />
 
               {/* Source Toolbar */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-800/40 mt-auto">
+              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800/50 mt-2">
                 <div className="flex items-center gap-2">
                   {/* Microphone / Speech Input */}
                   <button
                     type="button"
                     onClick={startRecording}
                     disabled={isTranscribing}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      isRecording
-                        ? "bg-rose-500 text-white animate-pulse shadow-lg shadow-rose-500/30"
-                        : isTranscribing
+                    className={`flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-bold transition-all cursor-pointer ${isRecording
+                      ? "bg-rose-500 text-white animate-pulse shadow-lg shadow-rose-500/30"
+                      : isTranscribing
                         ? "bg-slate-800 text-slate-400 cursor-not-allowed"
-                        : "bg-slate-800/80 hover:bg-slate-800 text-slate-300 hover:text-sky-400 border border-slate-700/60"
-                    }`}
+                        : "bg-slate-800/90 hover:bg-slate-800 text-slate-200 hover:text-sky-400 border border-slate-700/70"
+                      }`}
                     title={isRecording ? "Stop recording" : "Voice input"}
                   >
                     {isRecording ? (
                       <>
-                        <MicOff className="w-3.5 h-3.5" />
-                        <span>Listening...</span>
+                        <MicOff className="w-4 h-4" />
+                        <span>Stop</span>
                       </>
                     ) : isTranscribing ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                         <span>Transcribing...</span>
                       </>
                     ) : (
                       <>
-                        <Mic className="w-3.5 h-3.5 text-sky-400" />
+                        <Mic className="w-4 h-4 text-sky-400" />
                         <span>Voice</span>
                       </>
                     )}
@@ -689,7 +727,7 @@ export default function TranslatorPage() {
                   <button
                     type="button"
                     onClick={handlePaste}
-                    className="p-2 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-700/40 text-xs transition-colors cursor-pointer"
+                    className="px-3 py-2 min-h-[38px] rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/50 text-xs font-medium transition-colors cursor-pointer"
                     title="Paste from clipboard"
                   >
                     Paste
@@ -702,14 +740,14 @@ export default function TranslatorPage() {
                     <button
                       type="button"
                       onClick={() => speakText(sourceText, fromLang, true)}
-                      className={`p-2 rounded-xl border text-xs transition-all cursor-pointer ${
-                        isPlayingSourceTTS
-                          ? "bg-sky-500/20 text-sky-400 border-sky-500/40 animate-pulse"
-                          : "bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-white border-slate-700/40"
-                      }`}
+                      className={`p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border text-xs transition-all cursor-pointer ${isPlayingSourceTTS
+                        ? "bg-sky-500/20 text-sky-400 border-sky-500/40 animate-pulse"
+                        : "bg-slate-800/60 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/50"
+                        }`}
                       title={isPlayingSourceTTS ? "Stop voice" : "Listen to source"}
+                      aria-label={isPlayingSourceTTS ? "Stop source audio" : "Listen to source text"}
                     >
-                      <Volume2 className="w-4 h-4" />
+                      {isPlayingSourceTTS ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     </button>
                   )}
 
@@ -718,8 +756,9 @@ export default function TranslatorPage() {
                     <button
                       type="button"
                       onClick={handleCopySource}
-                      className="p-2 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-700/40 text-xs transition-colors cursor-pointer"
+                      className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/50 text-xs transition-colors cursor-pointer"
                       title="Copy source text"
+                      aria-label="Copy source text"
                     >
                       {copiedSource ? <Check className="w-4 h-4 text-sky-400" /> : <Copy className="w-4 h-4" />}
                     </button>
@@ -729,107 +768,142 @@ export default function TranslatorPage() {
             </div>
 
             {/* TARGET TRANSLATED PANEL */}
-            <div className="flex flex-col rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/90 border border-slate-800 p-4 min-h-[260px] relative shadow-inner">
-              <div className="flex items-center justify-between text-xs text-slate-500 pb-2 border-b border-slate-800/40 mb-2">
-                <span className="font-semibold text-sky-400 flex items-center gap-1.5">
+            <div className="flex flex-col rounded-2xl bg-gradient-to-b from-slate-900/95 to-slate-950/95 border border-slate-800 p-3.5 sm:p-4 min-h-[180px] sm:min-h-[230px] lg:min-h-[280px] relative shadow-inner">
+              <div className="flex items-center justify-between text-xs text-slate-500 pb-2 border-b border-slate-800/50 mb-2">
+                <span className="font-semibold text-sky-400 flex items-center gap-1.5 min-w-0">
                   <span>{toMeta.flag}</span>
-                  <span>{toLang}</span>
+                  <span className="truncate">{toLang}</span>
                   {isTranslating && (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 font-normal ml-2 animate-pulse">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 font-normal ml-1 animate-pulse shrink-0">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       Translating...
                     </span>
                   )}
                 </span>
-                <span className="text-slate-500">{translatedText.length} characters</span>
+                <span className="text-slate-500 text-[11px] tabular-nums shrink-0">
+                  {translatedText.length} chars
+                </span>
               </div>
 
               {/* Target Text Result */}
-              <div className="flex-1 w-full overflow-y-auto text-base leading-relaxed text-white">
+              <div className="flex-1 w-full overflow-y-auto text-base leading-relaxed text-white min-h-[84px]">
                 {translatedText ? (
                   <p className="whitespace-pre-wrap select-text selection:bg-sky-500/40 font-medium">
                     {translatedText}
                   </p>
                 ) : isTranslating ? (
-                  <div className="space-y-2 py-4 animate-pulse">
+                  <div className="space-y-2.5 py-2 animate-pulse">
                     <div className="h-4 bg-slate-800 rounded-md w-3/4" />
                     <div className="h-4 bg-slate-800 rounded-md w-1/2" />
                     <div className="h-4 bg-slate-800 rounded-md w-5/6" />
                   </div>
                 ) : (
-                  <p className="text-slate-600 italic select-none">
+                  <p className="text-slate-500 italic select-none text-sm sm:text-base">
                     Translation will appear here in real-time...
                   </p>
                 )}
               </div>
 
-              {/* Target Toolbar */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-800/40 mt-auto">
-                <div className="flex items-center gap-2">
-                  {/* Listen Translation Audio */}
-                  <button
-                    type="button"
-                    onClick={() => speakText(translatedText, toLang, false)}
-                    disabled={!translatedText}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                      isPlayingTTS
-                        ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white border-sky-400 animate-pulse font-bold"
+              {/* Target Toolbar: Clean 2-Tier Mobile-Friendly Controls */}
+              <div className="pt-2.5 border-t border-slate-800/50 mt-2 space-y-2.5">
+                {/* Row 1: Primary Action Buttons */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {/* Listen Translation Audio */}
+                    <button
+                      type="button"
+                      onClick={() => speakText(translatedText, toLang, false)}
+                      disabled={!translatedText}
+                      className={`flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-bold border transition-all cursor-pointer ${isPlayingTTS
+                        ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white border-sky-400 animate-pulse"
                         : translatedText
-                        ? "bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
-                        : "bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed"
-                    }`}
-                    title={isPlayingTTS ? "Stop voice" : "Listen to translation"}
-                  >
-                    {isPlayingTTS ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-sky-400" />}
-                    <span>{isPlayingTTS ? "Stop" : "Listen"}</span>
-                  </button>
+                          ? "bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
+                          : "bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed"
+                        }`}
+                      title={isPlayingTTS ? "Stop voice" : "Listen with expressive AI voice"}
+                    >
+                      {isPlayingTTS ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-sky-400" />}
+                      <span>{isPlayingTTS ? "Stop" : "Listen"}</span>
+                    </button>
 
-                  {/* Copy Button */}
-                  <button
-                    type="button"
-                    onClick={handleCopyTarget}
-                    disabled={!translatedText}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                      copiedTarget
+                    {/* Copy Button */}
+                    <button
+                      type="button"
+                      onClick={handleCopyTarget}
+                      disabled={!translatedText}
+                      className={`flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-semibold border transition-all cursor-pointer ${copiedTarget
                         ? "bg-sky-500/20 border-sky-500 text-sky-400"
                         : translatedText
-                        ? "bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
-                        : "bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed"
-                    }`}
-                    title="Copy translated text"
-                  >
-                    {copiedTarget ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-sky-400" />
-                        <span>Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
+                          ? "bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
+                          : "bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed"
+                        }`}
+                      title="Copy translated text"
+                    >
+                      {copiedTarget ? (
+                        <>
+                          <Check className="w-4 h-4 text-sky-400" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Send to Chat */}
+                  {translatedText && (
+                    <Link
+                      href={`/chat?insert=${encodeURIComponent(translatedText)}`}
+                      className="flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 text-xs font-semibold transition-all cursor-pointer"
+                      title="Take this translation into Chat"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Send to Chat</span>
+                    </Link>
+                  )}
                 </div>
 
-                {/* Send to Chat */}
-                {translatedText && (
-                  <Link
-                    href={`/chat?insert=${encodeURIComponent(translatedText)}`}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 text-xs font-semibold transition-all cursor-pointer"
-                    title="Take this translation into Chat"
+                {/* Row 2: Expressive Voice & Tone Controls (2-col grid on mobile, inline on sm+) */}
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+                  <select
+                    value={selectedVoiceId}
+                    onChange={(e) => setSelectedVoiceId(e.target.value)}
+                    aria-label="Select AI voice"
+                    title="Select expressive AI voice"
+                    className="w-full sm:w-auto min-w-0 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-800 outline-none cursor-pointer truncate"
                   >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Send to Chat</span>
-                  </Link>
-                )}
+                    {WEB_ELEVENLABS_VOICES.map((voice) => (
+                      <option key={voice.id} value={voice.id} className="bg-slate-900 text-white">
+                        {voice.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={selectedTone}
+                    onChange={(e) => setSelectedTone(e.target.value as SpeechTone)}
+                    aria-label="Select voice emotion"
+                    title="Select voice emotion / tone"
+                    className="w-full sm:w-auto min-w-0 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-800 outline-none cursor-pointer truncate"
+                  >
+                    <option value="auto" className="bg-slate-900 text-white">Tone: Auto</option>
+                    <option value="neutral" className="bg-slate-900 text-white">Tone: Warm</option>
+                    <option value="happy" className="bg-slate-900 text-white">Tone: Joyful</option>
+                    <option value="calm" className="bg-slate-900 text-white">Tone: Calm</option>
+                    <option value="sad" className="bg-slate-900 text-white">Tone: Empathetic</option>
+                    <option value="emergency" className="bg-slate-900 text-white">Tone: Urgent</option>
+                  </select>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Action Row: Manual Translate & Status */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <div className="flex items-center gap-3">
+          {/* Action Row: Auto-translate & Primary Translate CTA */}
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3 px-1">
               <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -837,26 +911,28 @@ export default function TranslatorPage() {
                   onChange={(e) => setAutoTranslate(e.target.checked)}
                   className="rounded border-slate-700 text-sky-500 focus:ring-sky-500/20"
                 />
-                <span>Auto-translate while typing</span>
+                <span>Auto-translate</span>
               </label>
 
               {user && (
                 <span className="text-[11px] text-slate-500 flex items-center gap-1">
-                  <Coins className="w-3 h-3 text-amber-400" />1 point per translation
+                  <Coins className="w-3 h-3 text-amber-400" />1 pt / translation
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
               {translationError && (
-                <span className="text-xs text-rose-400 font-medium mr-2">{translationError}</span>
+                <span className="text-xs text-rose-400 font-medium text-center sm:text-left sm:mr-2">
+                  {translationError}
+                </span>
               )}
 
               <button
                 type="button"
                 onClick={() => handleTranslate(undefined, true)}
                 disabled={isTranslating || !sourceText.trim()}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-sm hover:from-sky-400 hover:to-blue-500 active:scale-[0.98] transition-all shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 sm:py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-sm hover:from-sky-400 hover:to-blue-500 active:scale-[0.98] transition-all shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isTranslating ? (
                   <>
@@ -876,7 +952,7 @@ export default function TranslatorPage() {
 
         {/* TRANSLATION HISTORY SECTION */}
         {showHistory && (
-          <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 shadow-xl backdrop-blur-xl animate-in fade-in slide-in-from-top-4 duration-200">
+          <div className="bg-slate-900/70 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xl backdrop-blur-xl animate-in fade-in slide-in-from-top-4 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800/80 mb-3">
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-sky-400" />
@@ -885,6 +961,7 @@ export default function TranslatorPage() {
               </div>
               {history.length > 0 && (
                 <button
+                  type="button"
                   onClick={clearHistory}
                   className="flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
                 >
@@ -906,18 +983,19 @@ export default function TranslatorPage() {
                       setToLang(item.toLang);
                       setSourceText(item.sourceText);
                       setTranslatedText(item.translatedText);
+                      setShowHistory(false);
                     }}
                     className="p-3 rounded-2xl bg-slate-950/60 border border-slate-800 hover:border-sky-500/40 hover:bg-slate-900/80 transition-all cursor-pointer group flex flex-col justify-between gap-2"
                   >
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <div className="flex items-center gap-1 font-semibold text-slate-400">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <div className="flex items-center gap-1 font-semibold text-slate-400 min-w-0 truncate">
                         <span>{getLanguageMetadata(item.fromLang).flag}</span>
-                        <span>{item.fromLang}</span>
+                        <span className="truncate">{item.fromLang}</span>
                         <span>→</span>
                         <span>{getLanguageMetadata(item.toLang).flag}</span>
-                        <span className="text-sky-400">{item.toLang}</span>
+                        <span className="text-sky-400 truncate">{item.toLang}</span>
                       </div>
-                      <span className="text-[10px] text-slate-600">
+                      <span className="text-[10px] text-slate-600 shrink-0">
                         {new Date(item.timestamp).toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",
@@ -937,10 +1015,19 @@ export default function TranslatorPage() {
         )}
       </main>
 
-      {/* LANGUAGE PICKER MODAL */}
+      {/* LANGUAGE PICKER BOTTOM SHEET (Mobile) / MODAL (Desktop) */}
       {activePicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-200">
+        <div
+          onClick={() => setActivePicker(null)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md bg-slate-900 border-t sm:border border-slate-800 rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col max-h-[88dvh] sm:max-h-[82vh] animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200"
+          >
+            {/* Mobile drag handle */}
+            <div className="w-10 h-1 rounded-full bg-slate-700 mx-auto mb-3 sm:hidden" aria-hidden="true" />
+
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
@@ -950,14 +1037,16 @@ export default function TranslatorPage() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setActivePicker(null)}
-                className="p-1.5 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                aria-label="Close language picker"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Search Input */}
+            {/* Search Input (16px text-base prevents iOS auto-zoom) */}
             <div className="pt-3 pb-2">
               <div className="relative rounded-xl bg-slate-950 border border-slate-800 focus-within:border-sky-500/50">
                 <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3 pointer-events-none" />
@@ -966,30 +1055,29 @@ export default function TranslatorPage() {
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
                   placeholder="Search language..."
-                  autoFocus
-                  className="w-full bg-transparent pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none"
+                  className="w-full bg-transparent pl-9 pr-3 py-2.5 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* Popular Languages pills */}
-            <div className="py-2 flex flex-wrap gap-1.5 border-b border-slate-800/60 mb-2">
+            {/* Popular Languages horizontal strip */}
+            <div className="py-2 flex items-center gap-1.5 overflow-x-auto border-b border-slate-800/60 mb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {POPULAR_LANGUAGES.map((lang) => {
                 const meta = getLanguageMetadata(lang);
                 const isSelected = activePicker === "from" ? fromLang === lang : toLang === lang;
                 return (
                   <button
                     key={lang}
+                    type="button"
                     onClick={() => {
                       if (activePicker === "from") setFromLang(lang);
                       else setToLang(lang);
                       setActivePicker(null);
                     }}
-                    className={`px-2 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold border-sky-400 shadow-sm"
-                        : "bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700"
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer whitespace-nowrap shrink-0 ${isSelected
+                      ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold border-sky-400 shadow-sm"
+                      : "bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700"
+                      }`}
                   >
                     <span className="mr-1">{meta.flag}</span>
                     {lang}
@@ -999,7 +1087,7 @@ export default function TranslatorPage() {
             </div>
 
             {/* Language list */}
-            <div className="flex-1 overflow-y-auto space-y-1 pr-1">
+            <div className="flex-1 overflow-y-auto space-y-1 pr-1 pb-2">
               {filteredLanguages.map((lang) => {
                 const meta = getLanguageMetadata(lang.value);
                 const isSelected =
@@ -1008,16 +1096,16 @@ export default function TranslatorPage() {
                 return (
                   <button
                     key={lang.value}
+                    type="button"
                     onClick={() => {
                       if (activePicker === "from") setFromLang(lang.value);
                       else setToLang(lang.value);
                       setActivePicker(null);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-sky-500/15 text-sky-400 border border-sky-500/30"
-                        : "hover:bg-slate-800/60 text-slate-300 hover:text-white"
-                    }`}
+                    className={`w-full flex items-center justify-between px-3 py-3 sm:py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${isSelected
+                      ? "bg-sky-500/15 text-sky-400 border border-sky-500/30"
+                      : "hover:bg-slate-800/60 text-slate-300 hover:text-white"
+                      }`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-xl">{meta.flag}</span>

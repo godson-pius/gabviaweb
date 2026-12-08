@@ -528,7 +528,7 @@ export function AppWorkflow3D({ theme = "dark", className = "" }: AppWorkflow3DP
                   <div className="absolute top-0 left-0 bottom-0 w-1.5 bg-gradient-to-b from-sky-500 to-blue-600" />
                 )}
 
-                <div className="flex items-center justify-between mb-1.5 pl-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 pl-2">
                   <div className="flex items-center gap-2">
                     <span
                       className={`font-mono text-xs font-bold px-2 py-0.5 rounded ${
@@ -573,7 +573,7 @@ export function AppWorkflow3D({ theme = "dark", className = "" }: AppWorkflow3DP
           })}
 
           {/* Auto-Play Toggle & Speed Indicator */}
-          <div className="flex items-center justify-between pt-2 px-1 text-xs font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 px-1 text-xs font-mono">
             <button
               onClick={() => setIsAutoPlaying(!isAutoPlaying)}
               className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors ${
@@ -602,7 +602,7 @@ export function AppWorkflow3D({ theme = "dark", className = "" }: AppWorkflow3DP
           >
             {/* Top Toolbar Telemetry */}
             <div
-              className={`flex items-center justify-between px-5 py-3 border-b font-mono text-xs ${
+              className={`flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-5 py-3 border-b font-mono text-[11px] sm:text-xs ${
                 isDark ? "border-zinc-800 text-zinc-400 bg-zinc-950/50" : "border-zinc-200 text-zinc-700 bg-white"
               }`}
             >
@@ -637,12 +637,12 @@ export function AppWorkflow3D({ theme = "dark", className = "" }: AppWorkflow3DP
             {/* Canvas Container */}
             <div
               ref={containerRef}
-              className="relative w-full h-[480px] sm:h-[540px] flex items-center justify-center cursor-grab active:cursor-grabbing select-none"
+              className="relative w-full h-[420px] sm:h-[520px] lg:h-[540px] flex items-center justify-center cursor-grab active:cursor-grabbing select-none"
             >
               <canvas ref={canvasRef} className="w-full h-full block" />
 
               {/* Live High-Fidelity UI Overlay Projected Directly over 3D Stage */}
-              <div className="absolute inset-x-6 top-6 bottom-6 pointer-events-none flex flex-col justify-between max-w-sm sm:max-w-md mx-auto">
+              <div className="absolute inset-x-3 sm:inset-x-6 top-3 sm:top-6 bottom-3 sm:bottom-6 pointer-events-none flex flex-col justify-between max-w-sm sm:max-w-md mx-auto">
                 {/* 1. App Header in 3D */}
                 <div
                   className={`pointer-events-auto rounded-2xl border p-3 shadow-md backdrop-blur-md transition-all ${

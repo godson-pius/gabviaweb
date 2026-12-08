@@ -1,9 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+
+export const viewport: Viewport = {
+  themeColor: "#020617",
+};
 
 export const metadata: Metadata = {
   title: "Free Online Language Translator — Real-Time Text & Voice in 40+ Languages | Gabvia",
   description:
     "Free real-time multilingual translator powered by Gabvia AI. Translate text and audio instantly across 40+ languages including Kinyarwanda, Swahili, French, Spanish, Arabic, German, and English with audio speech output.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "Gabvia",
+    statusBarStyle: "black-translucent",
+  },
   keywords: [
     "free online translator",
     "real time language translator",

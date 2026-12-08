@@ -7,7 +7,9 @@ import { AppWorkflow3D } from "@/components/landing/AppWorkflow3D";
 import { GabviaHero } from "@/components/landing/GabviaHero";
 import { GooglePlayIcon, Icon, PLAY_STORE_URL } from "@/components/landing/shared";
 import { StudioHero } from "@/components/landing/StudioHero";
+import { TanzaniaStudioHero } from "@/components/landing/TanzaniaStudioHero";
 import { SupportFeedback3D } from "@/components/landing/SupportFeedback3D";
+import { WebAppNewsPopup } from "@/components/pwa/WebAppNewsPopup";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
 import {
   Activity,
@@ -47,7 +49,7 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
-  const [heroView, setHeroView] = useState<"christmas" | "standard">("christmas");
+  const [heroView, setHeroView] = useState<"tanzania" | "christmas">("tanzania");
   const [activeDropdown, setActiveDropdown] = useState<"platform" | "tools" | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -81,56 +83,62 @@ export default function Home() {
 
   return (
     <div
-      className={`min-h-screen font-sans antialiased transition-colors duration-300 ${isDark
+      className={`min-h-screen overflow-x-clip font-sans antialiased transition-colors duration-300 ${isDark
         ? "bg-[#09090b] text-[#f4f4f5] selection:bg-zinc-800"
         : "bg-[#fafafa] text-[#09090b] selection:bg-zinc-200"
         }`}
     >
-      {/* 1. Top Announcement Bar */}
-      <div
-        className={`border-b sticky top-0 z-50 transition-colors backdrop-blur-md ${isDark
-          ? "border-red-500/30 bg-zinc-950/90 text-red-200"
-          : "border-red-200/80 bg-red-50/95 text-red-950"
-          }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 text-xs font-mono">
-          <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
-            <span className="flex h-2 w-2 relative flex-shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-            </span>
-            <span
-              className={`font-semibold uppercase tracking-wider ${isDark ? "text-amber-300" : "text-red-900"
-                }`}
-            >
-              🎄 [ DECEMBER 1 • CHRISTMAS SEASON 2026 ]
-            </span>
-            <span className="text-zinc-500 hidden sm:inline">—</span>
-            <span className={`${isDark ? "text-zinc-300" : "text-zinc-700"} truncate`}>
-              Wishing you peace, joy &amp; warm multilingual conversations this holiday season.
-            </span>
-          </div>
+      {/* Unified Sticky Top Shell (Announcement Bar + Main Header) */}
+      <div className="sticky top-0 z-50">
+        {/* 1. Top Announcement Bar */}
+        <div
+          className={`border-b transition-colors backdrop-blur-md ${isDark
+            ? "border-emerald-500/30 bg-zinc-950/90 text-emerald-200"
+            : "border-emerald-200/80 bg-emerald-50/95 text-emerald-950"
+            }`}
+        >
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2 sm:gap-4 text-[11px] sm:text-xs font-mono">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex h-2 w-2 relative flex-shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span
+                className={`font-semibold uppercase tracking-wider truncate ${isDark ? "text-emerald-300" : "text-emerald-900"
+                  }`}
+              >
+                <span className="sm:hidden">🇹🇿 TANZANIA 65TH · 9 DEC 1961</span>
+                <span className="hidden sm:inline">🇹🇿 [ TANZANIA INDEPENDENCE DAY • 9 DECEMBER 1961 ]</span>
+              </span>
+              <span className="text-zinc-500 hidden lg:inline">—</span>
+              <span className={`${isDark ? "text-zinc-300" : "text-zinc-700"} truncate hidden lg:inline`}>
+                Celebrating 65 Years of Sovereignty • Uhuru na Umoja (Freedom &amp; Unity).
+              </span>
+            </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              onClick={() => setHeroView((prev) => (prev === "christmas" ? "standard" : "christmas"))}
-              className={`px-2.5 py-0.5 rounded text-[11px] font-semibold border transition-colors cursor-pointer ${isDark
-                ? "bg-red-950/50 text-amber-300 border-red-800/60 hover:bg-red-900/60"
-                : "bg-red-100 text-red-900 border-red-300 hover:bg-red-200"
-                }`}
-            >
-              {heroView === "christmas" ? "VIEW STANDARD HERO →" : "CHRISTMAS HERO 🎄 →"}
-            </button>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button
+                onClick={() => setHeroView((prev) => (prev === "tanzania" ? "christmas" : "tanzania"))}
+                className={`px-2 sm:px-2.5 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${isDark
+                  ? "bg-emerald-950/50 text-emerald-300 border-emerald-800/60 hover:bg-emerald-900/60"
+                  : "bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200"
+                  }`}
+              >
+                <span className="sm:hidden">{heroView === "tanzania" ? "CHRISTMAS 🎄" : "TANZANIA 🇹🇿"}</span>
+                <span className="hidden sm:inline">
+                  {heroView === "tanzania" ? "CHRISTMAS HERO 🎄 →" : "TANZANIA 65TH 🇹🇿 →"}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* 2. Main Header */}
-      <header
-        className={`border-b transition-colors backdrop-blur-md sticky top-[37px] z-40 ${isDark ? "border-zinc-800/80 bg-zinc-950/80" : "border-zinc-200/80 bg-white/80"
-          }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        {/* 2. Main Header */}
+        <header
+          className={`border-b transition-colors backdrop-blur-md ${isDark ? "border-zinc-800/80 bg-zinc-950/85" : "border-zinc-200/80 bg-white/85"
+            }`}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
           {/* Logo */}
           <div className="flex items-center gap-4">
             <Link href="/" className="flex items-center gap-3 group">
@@ -369,7 +377,7 @@ export default function Home() {
           </nav>
 
           {/* Actions & Theme Toggle */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-3">
             {/* Theme Toggle Button */}
             <button
               onClick={toggleTheme}
@@ -435,7 +443,7 @@ export default function Home() {
         {/* Grouped Mobile Dropdown */}
         {menuOpen && (
           <div
-            className={`md:hidden border-t px-5 py-6 space-y-6 ${isDark ? "border-zinc-800 bg-zinc-950" : "border-zinc-200 bg-white"
+            className={`md:hidden border-t px-5 py-6 space-y-6 max-h-[calc(100dvh-105px)] overflow-y-auto ${isDark ? "border-zinc-800 bg-zinc-950" : "border-zinc-200 bg-white"
               }`}
           >
             {/* Group 1: Platform */}
@@ -545,7 +553,7 @@ export default function Home() {
                 onClick={() => setMenuOpen(false)}
                 className={`w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-all shadow-sm ${isDark
                   ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-sky-950/40"
-                  : "bg-gradient-to-r from-blue-600 to-sky-600 text-black shadow-blue-500/20"
+                  : "bg-gradient-to-r from-blue-600 to-sky-600 text-white shadow-blue-500/20"
                   }`}
               >
                 <Icon name="spark" size={14} />
@@ -554,31 +562,32 @@ export default function Home() {
             </div>
           </div>
         )}
-      </header>
+        </header>
+      </div>
 
       {/* ========================================================================= */}
-      {/* 3. HERO SECTION (CHRISTMAS 3D STUDIO HERO / STANDARD GABVIA TOGGLE)       */}
+      {/* 3. HERO SECTION (TANZANIA 65TH INDEPENDENCE DAY / CHRISTMAS STUDIO HERO)  */}
       {/* ========================================================================= */}
-      {heroView === "christmas" ? (
-        <StudioHero isDark={isDark} theme={theme} />
+      {heroView === "tanzania" ? (
+        <TanzaniaStudioHero isDark={isDark} theme={theme} />
       ) : (
-        <GabviaHero isDark={isDark} theme={theme} />
+        <StudioHero isDark={isDark} theme={theme} />
       )}
 
       {/* 4. Features Section */}
       <section
         id="features"
-        className={`py-24 border-b transition-colors ${isDark ? "border-zinc-800/80 bg-zinc-950" : "border-zinc-200/80 bg-white"
+        className={`py-16 sm:py-24 border-b transition-colors ${isDark ? "border-zinc-800/80 bg-zinc-950" : "border-zinc-200/80 bg-white"
           }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-16 gap-4 sm:gap-6">
             <div>
               <span className={`font-mono text-xs uppercase tracking-widest block mb-2 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
                 01 // MULTILINGUAL FEATURES
               </span>
               <h2
-                className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? "text-white" : "text-zinc-950"
+                className={`text-2xl sm:text-4xl font-extrabold tracking-tight ${isDark ? "text-white" : "text-zinc-950"
                   }`}
               >
                 AI translation &amp; seamless messaging.
@@ -590,13 +599,13 @@ export default function Home() {
           </div>
 
           <div
-            className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 border rounded-3xl overflow-hidden divide-y md:divide-y-0 md:divide-x shadow-sm ${isDark
-              ? "border-zinc-800 divide-zinc-800 bg-zinc-900/40"
-              : "border-zinc-200 divide-zinc-200 bg-white"
+            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px border rounded-3xl overflow-hidden shadow-sm ${isDark
+              ? "border-zinc-800 bg-zinc-800"
+              : "border-zinc-200 bg-zinc-200"
               }`}
           >
             {/* Feature 01 */}
-            <div className={`p-8 space-y-4 transition-colors group ${isDark ? "hover:bg-zinc-800/40" : "hover:bg-zinc-50/80"}`}>
+            <div className={`p-6 sm:p-8 space-y-4 transition-colors group ${isDark ? "bg-zinc-950 hover:bg-zinc-900/90" : "bg-white hover:bg-zinc-50/90"}`}>
               <span className={`font-mono text-xs font-semibold block ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>01 / ACCESS</span>
               <div
                 className={`w-10 h-10 rounded-xl border flex items-center justify-center group-hover:scale-105 transition-transform ${isDark ? "bg-zinc-800 border-zinc-700 text-zinc-200" : "bg-zinc-100 border-zinc-200 text-zinc-800"
@@ -611,7 +620,7 @@ export default function Home() {
             </div>
 
             {/* Feature 02 */}
-            <div className={`p-8 space-y-4 transition-colors group ${isDark ? "hover:bg-zinc-800/40" : "hover:bg-zinc-50/80"}`}>
+            <div className={`p-6 sm:p-8 space-y-4 transition-colors group ${isDark ? "bg-zinc-950 hover:bg-zinc-900/90" : "bg-white hover:bg-zinc-50/90"}`}>
               <span className={`font-mono text-xs font-semibold block ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>02 / TRANSLATION</span>
               <div
                 className={`w-10 h-10 rounded-xl border flex items-center justify-center group-hover:scale-105 transition-transform ${isDark ? "bg-zinc-800 border-zinc-700 text-zinc-200" : "bg-zinc-100 border-zinc-200 text-zinc-800"
@@ -626,7 +635,7 @@ export default function Home() {
             </div>
 
             {/* Feature 03 */}
-            <div className={`p-8 space-y-4 transition-colors group ${isDark ? "hover:bg-zinc-800/40" : "hover:bg-zinc-50/80"}`}>
+            <div className={`p-6 sm:p-8 space-y-4 transition-colors group ${isDark ? "bg-zinc-950 hover:bg-zinc-900/90" : "bg-white hover:bg-zinc-50/90"}`}>
               <span className={`font-mono text-xs font-semibold block ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>03 / PRIVACY</span>
               <div
                 className={`w-10 h-10 rounded-xl border flex items-center justify-center group-hover:scale-105 transition-transform ${isDark ? "bg-zinc-800 border-zinc-700 text-zinc-200" : "bg-zinc-100 border-zinc-200 text-zinc-800"
@@ -641,7 +650,7 @@ export default function Home() {
             </div>
 
             {/* Feature 04 */}
-            <div className={`p-8 space-y-4 transition-colors group ${isDark ? "hover:bg-zinc-800/40" : "hover:bg-zinc-50/80"}`}>
+            <div className={`p-6 sm:p-8 space-y-4 transition-colors group ${isDark ? "bg-zinc-950 hover:bg-zinc-900/90" : "bg-white hover:bg-zinc-50/90"}`}>
               <span className={`font-mono text-xs font-semibold block ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>04 / AUDIO</span>
               <div
                 className={`w-10 h-10 rounded-xl border flex items-center justify-center group-hover:scale-105 transition-transform ${isDark ? "bg-zinc-800 border-zinc-700 text-zinc-200" : "bg-zinc-100 border-zinc-200 text-zinc-800"
@@ -661,11 +670,11 @@ export default function Home() {
       {/* 5. How It Works - 3D Interactive Platform Simulator */}
       <section
         id="how-it-works"
-        className={`py-24 border-b transition-colors relative overflow-hidden ${isDark ? "border-zinc-800/80 bg-[#0c0d12]" : "border-zinc-200/80 bg-[#fafafa]"
+        className={`py-16 sm:py-24 border-b transition-colors relative overflow-hidden ${isDark ? "border-zinc-800/80 bg-[#0c0d12]" : "border-zinc-200/80 bg-[#fafafa]"
           }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mb-12">
+          <div className="max-w-3xl mb-8 sm:mb-12">
             <span className={`font-mono text-xs uppercase tracking-widest block mb-2 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
               02 // HOW TO USE GABVIA
             </span>
@@ -679,26 +688,26 @@ export default function Home() {
       {/* 6. Release Timeline */}
       <section
         id="timeline"
-        className={`py-24 border-b transition-colors ${isDark ? "border-zinc-800/80 bg-zinc-950" : "border-zinc-200/80 bg-white"
+        className={`py-16 sm:py-24 border-b transition-colors ${isDark ? "border-zinc-800/80 bg-zinc-950" : "border-zinc-200/80 bg-white"
           }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mb-16">
+          <div className="max-w-3xl mb-10 sm:mb-16">
             <span className={`font-mono text-xs uppercase tracking-widest block mb-2 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
               03 // AVAILABILITY
             </span>
             <h2
-              className={`text-3xl sm:text-4xl font-extrabold tracking-tight mb-4 ${isDark ? "text-white" : "text-zinc-950"
+              className={`text-2xl sm:text-4xl font-extrabold tracking-tight mb-4 ${isDark ? "text-white" : "text-zinc-950"
                 }`}
             >
               Multilingual Access Everywhere
             </h2>
-            <p className={`text-base ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
+            <p className={`text-sm sm:text-base ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
               Communicate across borders and languages on Android and universal web right now.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
             {/* Phase 1 */}
             <div
               className={`p-8 rounded-2xl border space-y-4 ${isDark ? "border-zinc-800 bg-zinc-900/40" : "border-zinc-200 bg-zinc-50/50"
@@ -792,16 +801,16 @@ export default function Home() {
       {/* 7. FAQ Section */}
       <section
         id="faq"
-        className={`py-24 border-b transition-colors ${isDark ? "border-zinc-800/80 bg-[#0c0d12]" : "border-zinc-200/80 bg-[#fafafa]"
+        className={`py-16 sm:py-24 border-b transition-colors ${isDark ? "border-zinc-800/80 bg-[#0c0d12]" : "border-zinc-200/80 bg-[#fafafa]"
           }`}
       >
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
+          <div className="text-center mb-10 sm:mb-16">
             <span className={`font-mono text-xs uppercase tracking-widest block mb-2 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
               04 // QUESTIONS
             </span>
             <h2
-              className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? "text-white" : "text-zinc-950"
+              className={`text-2xl sm:text-4xl font-extrabold tracking-tight ${isDark ? "text-white" : "text-zinc-950"
                 }`}
             >
               Multilingual Communication Platform FAQ
@@ -848,23 +857,23 @@ export default function Home() {
       <SupportFeedback3D theme={isDark ? "dark" : "light"} />
 
       {/* 9. Minimalist Footer */}
-      <footer className={`py-16 transition-colors ${isDark ? "bg-zinc-950" : "bg-white"}`}>
+      <footer className={`py-12 sm:py-16 transition-colors ${isDark ? "bg-zinc-950" : "bg-white"}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div
-            className={`flex flex-col md:flex-row items-center justify-between gap-8 pb-12 border-b ${isDark ? "border-zinc-800" : "border-zinc-200/80"
+            className={`flex flex-col md:flex-row items-center justify-between gap-6 sm:gap-8 pb-10 sm:pb-12 border-b ${isDark ? "border-zinc-800" : "border-zinc-200/80"
               }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3 text-center md:text-left">
               <Image src="/logo.png" alt="Gabvia" width={28} height={28} className="object-contain" />
               <span className={`font-bold text-lg tracking-tight ${isDark ? "text-white" : "text-zinc-950"}`}>
                 Gabvia
               </span>
-              <span className={`font-mono text-xs ml-2 ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
+              <span className={`font-mono text-xs sm:ml-2 ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
                 / Different languages. One conversation.
               </span>
             </div>
 
-            <div className="flex items-center gap-6 text-xs font-mono">
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-5 gap-y-3 text-xs font-mono">
               <Link
                 href="/blog"
                 className={`${isDark ? "text-sky-400 hover:text-sky-300" : "text-blue-600 hover:text-blue-700"} font-semibold transition-colors`}
@@ -921,6 +930,9 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* Floating PWA News Popup & Step-by-Step Phone Install Guide */}
+      <WebAppNewsPopup isDark={isDark} />
     </div>
   );
 }

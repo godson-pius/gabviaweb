@@ -4,6 +4,7 @@ import { FormattedSummary } from "@/components/chat/FormattedSummary";
 import { NotificationPermissionBanner } from "@/components/chat/NotificationPermissionBanner";
 import { NotificationToast } from "@/components/chat/NotificationToast";
 import { QuickTranslatorModal } from "@/components/chat/QuickTranslatorModal";
+import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
 import { WebVoicePlayer } from "@/components/chat/WebVoicePlayer";
 import { useAuth } from "@/context/AuthContext";
 import { useWebChat } from "@/hooks/useWebChat";
@@ -791,6 +792,9 @@ export default function ChatPage() {
                 >
                   {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                 </button>
+
+                {/* Install Gabvia PWA */}
+                <InstallPwaButton appName="Gabvia" variant="icon" isDark={isDark} />
 
                 {/* Dedicated Translator Tool */}
                 <Link

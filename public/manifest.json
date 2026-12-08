@@ -1,11 +1,13 @@
 {
-  "name": "Gabvia — Multilingual Communication Platform",
+  "id": "/",
+  "name": "Gabvia — Multilingual Chat & Translator",
   "short_name": "Gabvia",
   "description": "Real-time multilingual communication platform with instant voice notes and AI translation across 40+ languages with end-to-end encryption.",
-  "start_url": "/",
+  "start_url": "/chat",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
   "orientation": "portrait-primary",
   "categories": ["social", "communication", "utilities", "productivity"],
   "icons": [
@@ -13,7 +15,29 @@
       "src": "/logo.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Web Chat",
+      "short_name": "Chat",
+      "description": "Open encrypted multilingual chat",
+      "url": "/chat",
+      "icons": [{ "src": "/logo.png", "sizes": "512x512", "type": "image/png" }]
+    },
+    {
+      "name": "Instant Translator",
+      "short_name": "Translator",
+      "description": "Translate text & voice in 40+ languages",
+      "url": "/translator",
+      "icons": [{ "src": "/logo.png", "sizes": "512x512", "type": "image/png" }]
     }
   ],
   "lang": "en",
