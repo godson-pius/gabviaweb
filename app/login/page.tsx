@@ -185,30 +185,30 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b111e] text-slate-100 flex flex-col justify-between selection:bg-sky-500/30 selection:text-sky-200">
+    <div className="min-h-dvh w-full overflow-x-clip bg-[#0b111e] text-slate-100 flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] selection:bg-sky-500/30 selection:text-sky-200">
       {/* Top Header */}
-      <header className="p-6 max-w-7xl mx-auto w-full flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg border border-slate-700/50 bg-slate-900 group-hover:scale-105 transition-transform">
+      <header className="px-4 py-4 sm:p-6 max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+        <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden shadow-lg border border-slate-700/50 bg-slate-900 group-hover:scale-105 transition-transform">
             <Image src="/logo.png" alt="Gabvia Logo" width={40} height={40} className="w-full h-full object-cover" />
           </div>
-          <span className="text-xl font-bold tracking-tight text-white group-hover:text-sky-400 transition-colors">
+          <span className="text-lg sm:text-xl font-bold tracking-tight text-white group-hover:text-sky-400 transition-colors">
             Gabvia
           </span>
         </Link>
         <Link
           href="/register"
-          className="text-xs sm:text-sm font-medium text-slate-400 hover:text-sky-400 transition-colors bg-slate-800/60 border border-slate-700/50 px-4 py-2 rounded-full backdrop-blur-md"
+          className="text-xs sm:text-sm font-medium text-slate-300 hover:text-sky-400 transition-colors bg-slate-800/60 border border-slate-700/50 px-3.5 sm:px-4 py-2 rounded-full backdrop-blur-md whitespace-nowrap"
         >
-          Create an account
+          Create account
         </Link>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <main className="flex-1 flex items-center justify-center px-4 py-4 sm:p-6 w-full">
         <div className="w-full max-w-md">
           {/* Card */}
-          <div className="relative rounded-3xl bg-slate-900/90 border border-slate-800/80 p-8 shadow-2xl backdrop-blur-xl">
+          <div className="relative overflow-hidden rounded-3xl bg-slate-900/90 border border-slate-800/80 p-5 sm:p-8 shadow-2xl backdrop-blur-xl">
             {/* Glow accent */}
             <div className="absolute -top-24 -left-20 w-52 h-52 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 -right-20 w-52 h-52 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -250,7 +250,7 @@ function LoginForm() {
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         placeholder="name@example.com or @username"
-                        className="w-full bg-transparent pl-10 pr-4 py-3.5 text-sm text-white placeholder-slate-500 rounded-2xl focus:outline-none"
+                        className="w-full bg-transparent pl-10 pr-4 py-3.5 text-base sm:text-sm text-white placeholder-slate-500 rounded-2xl focus:outline-none"
                         autoComplete="username"
                         autoCapitalize="none"
                         required

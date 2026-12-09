@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Gabvia",
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "black",
   },
   keywords: [
     "free online translator",

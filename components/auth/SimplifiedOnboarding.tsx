@@ -464,7 +464,7 @@ export default function SimplifiedOnboarding() {
   }, [languageSearch]);
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col justify-between selection:bg-sky-500/30 selection:text-sky-200 relative overflow-hidden">
+    <div className="min-h-dvh w-full bg-[#090d16] text-slate-100 flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] selection:bg-sky-500/30 selection:text-sky-200 relative overflow-x-hidden">
       {/* Background Ambience */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-b from-sky-500/10 via-blue-500/5 to-transparent blur-3xl pointer-events-none" />
       <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />

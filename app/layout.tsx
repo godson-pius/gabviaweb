@@ -9,7 +9,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: "#09090b",
 };
 
 const hankenGrotesk = Hanken_Grotesk({
@@ -60,6 +60,11 @@ export const metadata: Metadata = {
   category: "Communication & Social",
   classification: "Multilingual Communication & Translation Platform",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "Gabvia",
+    statusBarStyle: "black",
+  },
   alternates: {
     canonical: SITE_URL,
   },

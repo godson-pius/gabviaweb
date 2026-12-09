@@ -718,7 +718,7 @@ export default function ChatPage() {
 
   return (
     <div
-      className={`chat-workspace h-[100dvh] max-h-[100dvh] w-full overflow-hidden flex flex-col overscroll-none transition-colors duration-200 ${isDark ? "chat-theme-dark bg-[#09090b] text-[#f4f4f5]" : "chat-theme-light bg-[#fafafa] text-[#09090b]"
+      className={`chat-workspace h-[100dvh] max-h-[100dvh] w-full overflow-hidden flex flex-col overscroll-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-colors duration-200 ${isDark ? "chat-theme-dark bg-[#09090b] text-[#f4f4f5]" : "chat-theme-light bg-[#fafafa] text-[#09090b]"
         }`}
     >
       {/* Recovery Banner if needed */}

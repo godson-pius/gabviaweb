@@ -89,7 +89,7 @@ export default function Home() {
         }`}
     >
       {/* Unified Sticky Top Shell (Announcement Bar + Main Header) */}
-      <div className="sticky top-0 z-50">
+      <div className="sticky top-0 z-50 pt-[env(safe-area-inset-top)] bg-[#09090b]">
         {/* 1. Top Announcement Bar */}
         <div
           className={`border-b transition-colors backdrop-blur-md ${isDark

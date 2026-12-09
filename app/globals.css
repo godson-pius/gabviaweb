@@ -8547,3 +8547,17 @@ body {
   gap: 10px;
   flex-shrink: 0;
 }
+
+/* Global mobile overflow guard & iOS PWA safe-area support */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+@media (display-mode: standalone) {
+  html,
+  body {
+    background-color: #09090b;
+  }
+}
