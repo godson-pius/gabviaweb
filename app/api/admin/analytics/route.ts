@@ -476,6 +476,14 @@ export async function GET(request: NextRequest) {
       warnings.push(`Audit log: ${error instanceof Error ? error.message : "Could not load audit events."}`);
     }
 
+    let pwaInstallRecords: FirestoreRecord[] = [];
+    try {
+      pwaInstallRecords = await runFirestoreCollection("pwa_installs", false, adminToken);
+    } catch {
+      // Collection may not exist yet before the first verified install
+      pwaInstallRecords = [];
+    }
+
     const now = new Date();
     const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -691,6 +699,16 @@ export async function GET(request: NextRequest) {
     const inProgressFeedbackCount = feedbackList.filter((item) => item.status === "in_progress").length;
     const resolvedFeedbackCount = feedbackList.filter((item) => item.status === "resolved").length;
 
+    const sevenDaysAgo = new Date(now.getTime() - 7 * DAY);
+    const pwaInstalls = pwaInstallRecords.length;
+    const pwaInstallsIos = pwaInstallRecords.filter((r) => String(r.platform || "") === "ios").length;
+    const pwaInstallsAndroid = pwaInstallRecords.filter((r) => String(r.platform || "") === "android").length;
+    const pwaInstallsDesktop = pwaInstallRecords.filter((r) => String(r.platform || "") === "desktop").length;
+    const pwaInstallsThisWeek = pwaInstallRecords.filter((r) => {
+      const date = parseDate(r.created_at, r.__createTime);
+      return date ? date >= sevenDaysAgo : false;
+    }).length;
+
     return NextResponse.json({
       ok: true,
       adminEmail,
@@ -720,6 +738,11 @@ export async function GET(request: NextRequest) {
         newFeedbackCount,
         inProgressFeedbackCount,
         resolvedFeedbackCount,
+        pwaInstalls,
+        pwaInstallsIos,
+        pwaInstallsAndroid,
+        pwaInstallsDesktop,
+        pwaInstallsThisWeek,
       },
       insights: {
         retention,

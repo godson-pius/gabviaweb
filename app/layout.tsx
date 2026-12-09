@@ -1,4 +1,5 @@
 import { BrevoChat } from "@/components/BrevoChat";
+import { PwaInstallTracker } from "@/components/pwa/PwaInstallTracker";
 import { AuthProvider } from "@/context/AuthContext";
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk } from "next/font/google";
@@ -255,6 +256,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${hankenGrotesk.className} ${hankenGrotesk.variable} bg-[#09090b] text-[#f4f4f5]`}>
         <AuthProvider>{children}</AuthProvider>
+
+        {/* Verified PWA install tracker (OS appinstalled + real standalone launches only) */}
+        <PwaInstallTracker />
 
         {/* Brevo Conversations Chat Widget (website only, hidden on /chat and /admin) */}
         <BrevoChat />
