@@ -7,7 +7,7 @@ import { AppWorkflow3D } from "@/components/landing/AppWorkflow3D";
 import { GabviaHero } from "@/components/landing/GabviaHero";
 import { GooglePlayIcon, Icon, PLAY_STORE_URL } from "@/components/landing/shared";
 import { StudioHero } from "@/components/landing/StudioHero";
-import { TanzaniaStudioHero } from "@/components/landing/TanzaniaStudioHero";
+// import { TanzaniaStudioHero } from "@/components/landing/TanzaniaStudioHero";
 import { SupportFeedback3D } from "@/components/landing/SupportFeedback3D";
 import { WebAppNewsPopup } from "@/components/pwa/WebAppNewsPopup";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
@@ -49,7 +49,7 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
-  const [heroView, setHeroView] = useState<"tanzania" | "christmas">("tanzania");
+  const [heroView, setHeroView] = useState<"christmas" | "standard">("christmas");
   const [activeDropdown, setActiveDropdown] = useState<"platform" | "tools" | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -93,40 +93,40 @@ export default function Home() {
         {/* 1. Top Announcement Bar */}
         <div
           className={`border-b transition-colors backdrop-blur-md ${isDark
-            ? "border-emerald-500/30 bg-zinc-950/90 text-emerald-200"
-            : "border-emerald-200/80 bg-emerald-50/95 text-emerald-950"
+            ? "border-red-500/30 bg-zinc-950/90 text-red-200"
+            : "border-red-200/80 bg-red-50/95 text-red-950"
             }`}
         >
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2 sm:gap-4 text-[11px] sm:text-xs font-mono">
             <div className="flex items-center gap-2 min-w-0">
               <span className="flex h-2 w-2 relative flex-shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
               </span>
               <span
-                className={`font-semibold uppercase tracking-wider truncate ${isDark ? "text-emerald-300" : "text-emerald-900"
+                className={`font-semibold uppercase tracking-wider truncate ${isDark ? "text-amber-300" : "text-red-900"
                   }`}
               >
-                <span className="sm:hidden">🇹🇿 TANZANIA 65TH · 9 DEC 1961</span>
-                <span className="hidden sm:inline">🇹🇿 [ TANZANIA INDEPENDENCE DAY • 9 DECEMBER 1961 ]</span>
+                <span className="sm:hidden">🎄 CHRISTMAS SEASON 2026</span>
+                <span className="hidden sm:inline">🎄 [ CHRISTMAS SEASON 2026 • PEACE &amp; JOY ]</span>
               </span>
               <span className="text-zinc-500 hidden lg:inline">—</span>
               <span className={`${isDark ? "text-zinc-300" : "text-zinc-700"} truncate hidden lg:inline`}>
-                Celebrating 65 Years of Sovereignty • Uhuru na Umoja (Freedom &amp; Unity).
+                Wishing you peace, joy &amp; warm multilingual conversations this holiday season.
               </span>
             </div>
 
             <div className="flex items-center gap-2 flex-shrink-0">
               <button
-                onClick={() => setHeroView((prev) => (prev === "tanzania" ? "christmas" : "tanzania"))}
+                onClick={() => setHeroView((prev) => (prev === "christmas" ? "standard" : "christmas"))}
                 className={`px-2 sm:px-2.5 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${isDark
-                  ? "bg-emerald-950/50 text-emerald-300 border-emerald-800/60 hover:bg-emerald-900/60"
-                  : "bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200"
+                  ? "bg-red-950/50 text-amber-300 border-red-800/60 hover:bg-red-900/60"
+                  : "bg-red-100 text-red-900 border-red-300 hover:bg-red-200"
                   }`}
               >
-                <span className="sm:hidden">{heroView === "tanzania" ? "CHRISTMAS 🎄" : "TANZANIA 🇹🇿"}</span>
+                <span className="sm:hidden">{heroView === "christmas" ? "STANDARD →" : "CHRISTMAS 🎄"}</span>
                 <span className="hidden sm:inline">
-                  {heroView === "tanzania" ? "CHRISTMAS HERO 🎄 →" : "TANZANIA 65TH 🇹🇿 →"}
+                  {heroView === "christmas" ? "VIEW STANDARD HERO →" : "CHRISTMAS HERO 🎄 →"}
                 </span>
               </button>
             </div>
@@ -566,12 +566,12 @@ export default function Home() {
       </div>
 
       {/* ========================================================================= */}
-      {/* 3. HERO SECTION (TANZANIA 65TH INDEPENDENCE DAY / CHRISTMAS STUDIO HERO)  */}
+      {/* 3. HERO SECTION (CHRISTMAS 3D STUDIO HERO / STANDARD GABVIA TOGGLE)       */}
       {/* ========================================================================= */}
-      {heroView === "tanzania" ? (
-        <TanzaniaStudioHero isDark={isDark} theme={theme} />
-      ) : (
+      {heroView === "christmas" ? (
         <StudioHero isDark={isDark} theme={theme} />
+      ) : (
+        <GabviaHero isDark={isDark} theme={theme} />
       )}
 
       {/* 4. Features Section */}

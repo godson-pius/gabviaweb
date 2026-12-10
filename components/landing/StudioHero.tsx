@@ -262,7 +262,7 @@ export function StudioHero({ isDark }: StudioHeroProps) {
                 isDark ? "text-zinc-400" : "text-zinc-500"
               }`}
             >
-              December 1 · Christmas Season 2026
+              December 2026 · Christmas Season
             </span>
           </div>
 
