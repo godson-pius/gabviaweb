@@ -1,0 +1,69 @@
+import { revalidatePath } from "next/cache";
+import { NextRequest, NextResponse } from "next/server";
+import { generateAndPublishAutoNews, type AutoNewsTopic } from "@/lib/auto-news";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+function isAuthorizedCron(request: NextRequest): boolean {
+  const cronSecret = process.env.CRON_SECRET;
+  const authHeader = request.headers.get("authorization") || "";
+
+  // Vercel Cron sends Authorization: Bearer <CRON_SECRET>
+  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+    return true;
+  }
+
+  // Allow local development calls when CRON_SECRET isn't set
+  if (!cronSecret && process.env.NODE_ENV !== "production") {
+    return true;
+  }
+
+  return false;
+}
+
+async function handleAutoNews(request: NextRequest) {
+  try {
+    if (!isAuthorizedCron(request)) {
+      return NextResponse.json({ ok: false, error: "Unauthorized cron trigger." }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const topicParam = searchParams.get("topic");
+    const preferredTopic: AutoNewsTopic | undefined =
+      topicParam === "language" || topicParam === "tech" ? topicParam : undefined;
+
+    const { post, topic } = await generateAndPublishAutoNews(preferredTopic);
+
+    // Refresh blog index, article route, and sitemap immediately
+    revalidatePath("/blog");
+    revalidatePath(`/blog/${post.slug}`);
+    revalidatePath("/sitemap.xml");
+
+    return NextResponse.json({
+      ok: true,
+      topic,
+      post: {
+        slug: post.slug,
+        title: post.title,
+        category: post.category,
+        publishedAt: post.publishedAt,
+        source: post.source,
+      },
+    });
+  } catch (error) {
+    console.error("[Cron Auto-News] Failed:", error);
+    return NextResponse.json(
+      { ok: false, error: error instanceof Error ? error.message : "Auto-news generation failed." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(request: NextRequest) {
+  return handleAutoNews(request);
+}
+
+export async function POST(request: NextRequest) {
+  return handleAutoNews(request);
+}

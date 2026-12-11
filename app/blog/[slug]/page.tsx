@@ -9,6 +9,7 @@ import {
   getBlogPostBySlug,
   getRelatedPosts,
 } from "@/lib/blog-data";
+import { fetchAutoNewsPostBySlug } from "@/lib/auto-news";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
 import {
   AlertCircle,
@@ -30,6 +31,9 @@ import { notFound } from "next/navigation";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://gabvia.app").replace(/\/+$/, "");
 
+export const dynamicParams = true;
+export const revalidate = 300;
+
 interface Props {
   params: Promise<{ slug: string }>;
 }
@@ -43,7 +47,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const post = getBlogPostBySlug(slug);
+  const post = getBlogPostBySlug(slug) ?? (await fetchAutoNewsPostBySlug(slug));
 
   if (!post) {
     return {
@@ -91,7 +95,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
-  const post = getBlogPostBySlug(slug);
+  const post = getBlogPostBySlug(slug) ?? (await fetchAutoNewsPostBySlug(slug));
 
   if (!post) {
     notFound();
@@ -430,6 +434,29 @@ export default async function BlogPostPage({ params }: Props) {
                     ))}
                   </div>
                 </div>
+
+                {/* Source Attribution for Automated News Briefings */}
+                {post.source?.url && (
+                  <div className="my-8 p-5 rounded-2xl border border-zinc-800 bg-zinc-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold block">
+                        Source Attribution{post.source.license ? ` · ${post.source.license}` : ""}
+                      </span>
+                      <p className="text-xs text-zinc-400">
+                        Original reporting inspired by <strong className="text-zinc-200">{post.source.name}</strong>. Synthesized as an original briefing by the Gabvia News Desk.
+                      </p>
+                    </div>
+                    <a
+                      href={post.source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-zinc-700 bg-zinc-950 hover:bg-zinc-800 text-xs font-mono font-semibold text-sky-400 shrink-0 transition-colors"
+                    >
+                      <span>Read Original</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                )}
 
                 {/* Article Footer CTA Box */}
                 <div className="my-12 rounded-3xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900/70 to-zinc-950 p-8 sm:p-10 space-y-6 shadow-xl">

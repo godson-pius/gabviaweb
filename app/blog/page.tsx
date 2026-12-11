@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { BlogHeader } from "@/components/blog/BlogHeader";
@@ -28,13 +28,30 @@ import {
 } from "lucide-react";
 
 export default function BlogIndexPage() {
+  const [posts, setPosts] = useState<BlogPost[]>(BLOG_POSTS);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [subscribedEmail, setSubscribedEmail] = useState("");
   const [subscribeStatus, setSubscribeStatus] = useState<"idle" | "success">("idle");
 
+  // Load merged static + live auto-published news posts
+  useEffect(() => {
+    let active = true;
+    fetch("/api/blog")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.ok && Array.isArray(data.posts) && data.posts.length > 0) {
+          setPosts(data.posts);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const filteredPosts = useMemo(() => {
-    return BLOG_POSTS.filter((post) => {
+    return posts.filter((post) => {
       const matchesCategory =
         selectedCategory === "all" || post.categorySlug === selectedCategory;
 
@@ -48,11 +65,11 @@ export default function BlogIndexPage() {
 
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [posts, selectedCategory, searchQuery]);
 
   const featuredPost = useMemo(() => {
-    return BLOG_POSTS.find((p) => p.featured) || BLOG_POSTS[0];
-  }, []);
+    return posts.find((p) => p.featured) || posts[0];
+  }, [posts]);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +83,8 @@ export default function BlogIndexPage() {
     switch (categorySlug) {
       case "news":
         return <Newspaper className="w-3.5 h-3.5 text-emerald-400" />;
+      case "tech-ai":
+        return <Cpu className="w-3.5 h-3.5 text-violet-400" />;
       case "features":
         return <Cpu className="w-3.5 h-3.5 text-sky-400" />;
       case "pains-gains":
@@ -83,6 +102,8 @@ export default function BlogIndexPage() {
     switch (categorySlug) {
       case "news":
         return "bg-emerald-950/60 text-emerald-300 border-emerald-800/60";
+      case "tech-ai":
+        return "bg-violet-950/60 text-violet-300 border-violet-800/60";
       case "features":
         return "bg-sky-950/60 text-sky-300 border-sky-800/60";
       case "pains-gains":

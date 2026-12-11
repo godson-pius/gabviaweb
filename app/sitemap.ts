@@ -1,12 +1,21 @@
 import type { MetadataRoute } from "next";
 import { getAllBlogPosts } from "@/lib/blog-data";
+import { fetchAutoNewsPosts } from "@/lib/auto-news";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://gabvia.app").replace(/\/+$/, "");
   const now = new Date();
-  const posts = getAllBlogPosts();
+  const staticPosts = getAllBlogPosts();
+  const autoPosts = await fetchAutoNewsPosts(50);
 
-  const blogPostEntries: MetadataRoute.Sitemap = posts.map((post) => ({
+  const seen = new Set<string>();
+  const allPosts = [...autoPosts, ...staticPosts].filter((post) => {
+    if (seen.has(post.slug)) return false;
+    seen.add(post.slug);
+    return true;
+  });
+
+  const blogPostEntries: MetadataRoute.Sitemap = allPosts.map((post) => ({
     url: `${baseUrl}/blog/${post.slug}`,
     lastModified: new Date(post.isoDate || now),
     changeFrequency: "weekly",

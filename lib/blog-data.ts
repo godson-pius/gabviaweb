@@ -37,18 +37,32 @@ export interface BlogPostSection {
   };
 }
 
+export interface BlogPostSource {
+  name: string;
+  url: string;
+  license?: string;
+  isAutomated?: boolean;
+}
+
 export interface BlogPost {
   slug: string;
   title: string;
   subtitle: string;
   excerpt: string;
-  category: "News & Announcements" | "Feature Deep Dive" | "Customer Pains & Gains" | "Pain Relief & Solutions" | "Security & Trust";
-  categorySlug: "news" | "features" | "pains-gains" | "pain-relief" | "security";
+  category:
+    | "News & Announcements"
+    | "Tech & AI"
+    | "Feature Deep Dive"
+    | "Customer Pains & Gains"
+    | "Pain Relief & Solutions"
+    | "Security & Trust";
+  categorySlug: "news" | "tech-ai" | "features" | "pains-gains" | "pain-relief" | "security";
   publishedAt: string;
   isoDate: string;
   readTime: string;
   author: BlogPostAuthor;
   tags: string[];
+  source?: BlogPostSource;
   seo: {
     metaTitle: string;
     metaDescription: string;
@@ -62,6 +76,7 @@ export interface BlogPost {
 export const BLOG_CATEGORIES = [
   { slug: "all", name: "All Posts" },
   { slug: "news", name: "News & Announcements" },
+  { slug: "tech-ai", name: "Tech & AI" },
   { slug: "features", name: "Features" },
   { slug: "pains-gains", name: "Customer Pains & Gains" },
   { slug: "pain-relief", name: "Pain Relief" },
