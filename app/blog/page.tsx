@@ -29,23 +29,35 @@ import {
 } from "lucide-react";
 
 export default function BlogIndexPage() {
-  const [posts, setPosts] = useState<BlogPost[]>(BLOG_POSTS);
+  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [isLoadingPosts, setIsLoadingPosts] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [subscribedEmail, setSubscribedEmail] = useState("");
   const [subscribeStatus, setSubscribeStatus] = useState<"idle" | "success">("idle");
 
-  // Load merged static + live auto-published news posts
+  // Load merged static + live auto-published news posts from backend/DB
   useEffect(() => {
     let active = true;
+    setIsLoadingPosts(true);
+
     fetch("/api/blog")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (active && data?.ok && Array.isArray(data.posts) && data.posts.length > 0) {
+        if (!active) return;
+        if (data?.ok && Array.isArray(data.posts) && data.posts.length > 0) {
           setPosts(data.posts);
+        } else {
+          setPosts(BLOG_POSTS);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setPosts(BLOG_POSTS);
+      })
+      .finally(() => {
+        if (active) setIsLoadingPosts(false);
+      });
+
     return () => {
       active = false;
     };
@@ -196,8 +208,42 @@ export default function BlogIndexPage() {
           </div>
         </section>
 
-        {/* 3. Featured Post Hero Banner (Shows when on 'all' and no search) */}
-        {selectedCategory === "all" && !searchQuery && featuredPost && (
+        {/* 3. Featured Post Hero Banner (Skeleton while loading, then Featured Post) */}
+        {selectedCategory === "all" && !searchQuery && isLoadingPosts && (
+          <section className="py-12 border-b border-zinc-800/80">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/50 p-8 sm:p-12 shadow-2xl animate-pulse">
+                <div className="max-w-3xl space-y-5">
+                  <div className="flex items-center gap-3">
+                    <div className="h-6 w-36 rounded-full bg-zinc-800" />
+                    <div className="h-4 w-28 rounded-md bg-zinc-800/80" />
+                    <div className="h-4 w-20 rounded-md bg-zinc-800/80" />
+                  </div>
+                  <div className="space-y-3">
+                    <div className="h-8 sm:h-10 w-11/12 rounded-xl bg-zinc-800" />
+                    <div className="h-8 sm:h-10 w-3/4 rounded-xl bg-zinc-800" />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="h-4 w-full rounded-md bg-zinc-800/70" />
+                    <div className="h-4 w-4/5 rounded-md bg-zinc-800/70" />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-zinc-800" />
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-28 rounded bg-zinc-800" />
+                        <div className="h-3 w-24 rounded bg-zinc-800/70" />
+                      </div>
+                    </div>
+                    <div className="h-10 w-44 rounded-xl bg-zinc-800" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {selectedCategory === "all" && !searchQuery && !isLoadingPosts && featuredPost && (
           <section className="py-12 border-b border-zinc-800/80">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-gradient-to-br from-zinc-900/90 via-zinc-900/40 to-zinc-950 p-8 sm:p-12 shadow-2xl group hover:border-zinc-700 transition-all">
@@ -263,12 +309,54 @@ export default function BlogIndexPage() {
               <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-zinc-400">
                 <BookOpen className="w-4 h-4 text-sky-400" />
                 <span>
-                  Articles ({filteredPosts.length}) {selectedCategory !== "all" && `in ${selectedCategory}`}
+                  {isLoadingPosts
+                    ? "Loading articles..."
+                    : `Articles (${filteredPosts.length}) ${selectedCategory !== "all" ? `in ${selectedCategory}` : ""}`}
                 </span>
               </div>
             </div>
 
-            {filteredPosts.length === 0 ? (
+            {isLoadingPosts ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col justify-between rounded-3xl border border-zinc-800 bg-zinc-900/40 overflow-hidden animate-pulse"
+                  >
+                    <div>
+                      <div className="aspect-[1200/630] w-full bg-zinc-800/80 border-b border-zinc-800/80" />
+                      <div className="p-6 sm:p-7 space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="h-5 w-28 rounded-full bg-zinc-800" />
+                          <div className="h-4 w-16 rounded bg-zinc-800/70" />
+                        </div>
+                        <div className="space-y-2">
+                          <div className="h-5 w-full rounded-lg bg-zinc-800" />
+                          <div className="h-5 w-4/5 rounded-lg bg-zinc-800" />
+                        </div>
+                        <div className="space-y-2">
+                          <div className="h-3.5 w-full rounded bg-zinc-800/70" />
+                          <div className="h-3.5 w-11/12 rounded bg-zinc-800/70" />
+                          <div className="h-3.5 w-2/3 rounded bg-zinc-800/70" />
+                        </div>
+                        <div className="flex gap-1.5 pt-1">
+                          <div className="h-5 w-16 rounded bg-zinc-800/80" />
+                          <div className="h-5 w-20 rounded bg-zinc-800/80" />
+                          <div className="h-5 w-14 rounded bg-zinc-800/80" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="px-6 sm:px-7 pb-6 pt-5 border-t border-zinc-800/80 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-zinc-800" />
+                        <div className="h-3.5 w-24 rounded bg-zinc-800/80" />
+                      </div>
+                      <div className="h-3.5 w-12 rounded bg-zinc-800" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredPosts.length === 0 ? (
               <div className="text-center py-20 border border-dashed border-zinc-800 rounded-3xl p-8 bg-zinc-900/30">
                 <Search className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
                 <h3 className="text-lg font-bold text-zinc-200">No articles matched your query</h3>

@@ -6,7 +6,6 @@ import { TableOfContents } from "@/components/blog/TableOfContents";
 import { GooglePlayIcon, PLAY_STORE_URL } from "@/components/landing/shared";
 import {
   BlogPost,
-  getAllBlogPosts,
   getBlogPostBySlug,
   getRelatedPosts,
 } from "@/lib/blog-data";
@@ -32,18 +31,10 @@ import { notFound } from "next/navigation";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://gabvia.app").replace(/\/+$/, "");
 
-export const dynamicParams = true;
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 interface Props {
   params: Promise<{ slug: string }>;
-}
-
-export async function generateStaticParams() {
-  const posts = getAllBlogPosts();
-  return posts.map((post) => ({
-    slug: post.slug,
-  }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -67,12 +58,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       publishedAt: post.publishedAt,
     });
   const ogImageUrl = rawCover.startsWith("http") ? rawCover : `${SITE_URL}${rawCover}`;
+  const authorName = post.author?.name || "Gabvia News Desk";
 
   return {
     title: `${post.title} | Gabvia Blog`,
-    description: post.seo.metaDescription || post.excerpt,
-    keywords: post.seo.keywords,
-    authors: [{ name: post.author.name }],
+    description: post.seo?.metaDescription || post.excerpt,
+    keywords: post.seo?.keywords || post.tags || [],
+    authors: [{ name: authorName }],
     alternates: {
       canonical: articleUrl,
     },
@@ -83,8 +75,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "Gabvia",
       type: "article",
       publishedTime: post.isoDate,
-      authors: [post.author.name],
-      tags: post.tags,
+      authors: [authorName],
+      tags: post.tags || [],
       images: [
         {
           url: ogImageUrl,
@@ -356,14 +348,14 @@ export default async function BlogPostPage({ params }: Props) {
 
               {/* Main Column: Rich Article Content */}
               <div className="lg:col-span-8 space-y-12 max-w-3xl">
-                {post.sections.map((section, idx) => (
-                  <section key={section.id} id={section.id} className="scroll-mt-32 space-y-5">
+                {(post.sections ?? []).map((section, idx) => (
+                  <section key={section.id || `sec-${idx}`} id={section.id || `sec-${idx}`} className="scroll-mt-32 space-y-5">
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight border-b border-zinc-800/80 pb-3">
                       {section.title}
                     </h2>
 
                     <div className="space-y-4 text-base sm:text-lg text-zinc-300 leading-relaxed">
-                      {section.paragraphs.map((p, pIdx) => (
+                      {(section.paragraphs ?? []).map((p, pIdx) => (
                         <p key={pIdx}>{p}</p>
                       ))}
                     </div>

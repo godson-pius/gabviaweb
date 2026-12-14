@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { getAllBlogPosts } from "@/lib/blog-data";
 import { fetchAutoNewsPosts } from "@/lib/auto-news";
 
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://gabvia.app").replace(/\/+$/, "");
   const now = new Date();

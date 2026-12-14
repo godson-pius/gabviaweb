@@ -66,11 +66,17 @@ const FEED_SOURCES: FeedSource[] = [
 // Firebase Service Account REST Helpers
 // ============================================================================
 
+let cachedAccessToken: { token: string; expiresAt: number } | null = null;
+
 function encodeBase64Url(value: string | Buffer) {
   return Buffer.from(value).toString("base64url");
 }
 
 async function getGoogleAccessToken(): Promise<string | null> {
+  if (cachedAccessToken && Date.now() < cachedAccessToken.expiresAt) {
+    return cachedAccessToken.token;
+  }
+
   const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n");
   if (!clientEmail || !privateKey) return null;
@@ -104,7 +110,77 @@ async function getGoogleAccessToken(): Promise<string | null> {
 
   if (!res.ok) return null;
   const payload = (await res.json()) as { access_token?: string };
-  return payload.access_token || null;
+  if (!payload.access_token) return null;
+
+  cachedAccessToken = {
+    token: payload.access_token,
+    expiresAt: Date.now() + 50 * 60 * 1000, // 50 minutes
+  };
+  return payload.access_token;
+}
+
+function normalizeBlogPost(raw: Partial<BlogPost>): BlogPost | null {
+  if (!raw || !raw.slug || !raw.title) return null;
+
+  const safeSections: BlogPostSection[] = Array.isArray(raw.sections)
+    ? raw.sections
+        .filter((s): s is BlogPostSection => Boolean(s && typeof s === "object"))
+        .map((s, idx) => ({
+          id: s.id || `section-${idx + 1}`,
+          title: s.title || "Overview",
+          paragraphs: Array.isArray(s.paragraphs)
+            ? s.paragraphs.filter((p): p is string => typeof p === "string")
+            : [],
+          ...(s.callout && s.callout.text ? { callout: s.callout } : {}),
+          ...(Array.isArray(s.points) ? { points: s.points } : {}),
+          ...(s.comparison ? { comparison: s.comparison } : {}),
+          ...(s.quote ? { quote: s.quote } : {}),
+        }))
+    : [
+        {
+          id: "overview",
+          title: "Overview",
+          paragraphs: [raw.excerpt || raw.subtitle || raw.title],
+        },
+      ];
+
+  const safeTags = Array.isArray(raw.tags)
+    ? raw.tags.filter((t): t is string => typeof t === "string")
+    : ["Gabvia News"];
+
+  const safeCategory = raw.category || "News & Announcements";
+  const safeCategorySlug = raw.categorySlug || (safeCategory === "Tech & AI" ? "tech-ai" : "news");
+
+  return {
+    slug: String(raw.slug),
+    title: String(raw.title),
+    subtitle: String(raw.subtitle || raw.excerpt || ""),
+    excerpt: String(raw.excerpt || raw.subtitle || ""),
+    category: safeCategory,
+    categorySlug: safeCategorySlug,
+    publishedAt: String(raw.publishedAt || new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })),
+    isoDate: String(raw.isoDate || new Date().toISOString()),
+    readTime: String(raw.readTime || "3 min read"),
+    coverImage: raw.coverImage,
+    author: {
+      name: raw.author?.name || "Gabvia News Desk",
+      role: raw.author?.role || "News & Insights",
+      avatar: raw.author?.avatar || "/logo.png",
+    },
+    tags: safeTags,
+    source: raw.source,
+    seo: {
+      metaTitle: raw.seo?.metaTitle || `${raw.title} | Gabvia`,
+      metaDescription: raw.seo?.metaDescription || String(raw.excerpt || raw.title).slice(0, 160),
+      keywords: Array.isArray(raw.seo?.keywords) ? raw.seo.keywords : safeTags,
+    },
+    featured: Boolean(raw.featured),
+    tableOfContents:
+      Array.isArray(raw.tableOfContents) && raw.tableOfContents.length > 0
+        ? raw.tableOfContents
+        : safeSections.map((s) => ({ id: s.id, label: s.title })),
+    sections: safeSections,
+  };
 }
 
 function decodeFirestorePost(fields?: Record<string, Record<string, unknown>>): BlogPost | null {
@@ -112,7 +188,7 @@ function decodeFirestorePost(fields?: Record<string, Record<string, unknown>>): 
   const jsonStr = fields.post_json?.stringValue;
   if (typeof jsonStr !== "string" || !jsonStr) return null;
   try {
-    return JSON.parse(jsonStr) as BlogPost;
+    return normalizeBlogPost(JSON.parse(jsonStr) as Partial<BlogPost>);
   } catch {
     return null;
   }
@@ -139,7 +215,7 @@ export async function fetchAutoNewsPosts(limitCount = 30): Promise<BlogPost[]> {
             limit: limitCount,
           },
         }),
-        next: { revalidate: 300 },
+        cache: "no-store",
       }
     );
 
@@ -168,7 +244,13 @@ export async function fetchAutoNewsPostBySlug(slug: string): Promise<BlogPost | 
     const token = await getGoogleAccessToken();
     if (!projectId || !token || !slug) return null;
 
-    const cleanSlug = slug.replace(/[^a-zA-Z0-9-_]/g, "");
+    let decodedSlug = slug;
+    try {
+      decodedSlug = decodeURIComponent(slug);
+    } catch {}
+    const cleanSlug = decodedSlug.replace(/[^a-zA-Z0-9-_]/g, "");
+    if (!cleanSlug) return null;
+
     const res = await fetch(
       `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/auto_news_posts/${encodeURIComponent(
         cleanSlug
@@ -176,14 +258,15 @@ export async function fetchAutoNewsPostBySlug(slug: string): Promise<BlogPost | 
       {
         method: "GET",
         headers: { Authorization: `Bearer ${token}` },
-        next: { revalidate: 300 },
+        cache: "no-store",
       }
     );
 
     if (!res.ok) return null;
     const doc = (await res.json()) as { fields?: Record<string, Record<string, unknown>> };
     return decodeFirestorePost(doc.fields);
-  } catch {
+  } catch (err) {
+    console.warn("[AutoNews] Failed to fetch post by slug:", slug, err);
     return null;
   }
 }
