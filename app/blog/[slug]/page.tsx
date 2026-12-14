@@ -1,4 +1,5 @@
 import { ArticleShareBar } from "@/components/blog/ArticleShareBar";
+import { BlogCoverImage } from "@/components/blog/BlogCoverImage";
 import { BlogFooter } from "@/components/blog/BlogFooter";
 import { BlogHeader } from "@/components/blog/BlogHeader";
 import { TableOfContents } from "@/components/blog/TableOfContents";
@@ -9,7 +10,7 @@ import {
   getBlogPostBySlug,
   getRelatedPosts,
 } from "@/lib/blog-data";
-import { fetchAutoNewsPostBySlug } from "@/lib/auto-news";
+import { buildGabviaFallbackCoverUrl, fetchAutoNewsPostBySlug } from "@/lib/auto-news";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
 import {
   AlertCircle,
@@ -57,6 +58,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const articleUrl = `${SITE_URL}/blog/${post.slug}`;
+  const rawCover =
+    post.coverImage ||
+    buildGabviaFallbackCoverUrl({
+      title: post.title,
+      category: post.category,
+      slug: post.slug,
+      publishedAt: post.publishedAt,
+    });
+  const ogImageUrl = rawCover.startsWith("http") ? rawCover : `${SITE_URL}${rawCover}`;
 
   return {
     title: `${post.title} | Gabvia Blog`,
@@ -77,9 +87,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       tags: post.tags,
       images: [
         {
-          url: "/logo.png",
-          width: 512,
-          height: 512,
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
           alt: post.title,
         },
       ],
@@ -88,7 +98,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: "summary_large_image",
       title: post.title,
       description: post.excerpt,
-      images: ["/logo.png"],
+      images: [ogImageUrl],
     },
   };
 }
@@ -103,6 +113,15 @@ export default async function BlogPostPage({ params }: Props) {
 
   const relatedPosts = getRelatedPosts(post.slug, 3);
   const articleUrl = `${SITE_URL}/blog/${post.slug}`;
+  const rawCover =
+    post.coverImage ||
+    buildGabviaFallbackCoverUrl({
+      title: post.title,
+      category: post.category,
+      slug: post.slug,
+      publishedAt: post.publishedAt,
+    });
+  const absoluteCoverUrl = rawCover.startsWith("http") ? rawCover : `${SITE_URL}${rawCover}`;
 
   // JSON-LD Schema: BlogPosting & BreadcrumbList
   const jsonLd = {
@@ -138,7 +157,7 @@ export default async function BlogPostPage({ params }: Props) {
             url: `${SITE_URL}/logo.png`,
           },
         },
-        image: `${SITE_URL}/logo.png`,
+        image: absoluteCoverUrl,
       },
       {
         "@type": "BreadcrumbList",
@@ -286,6 +305,20 @@ export default async function BlogPostPage({ params }: Props) {
                 </div>
 
                 <ArticleShareBar title={post.title} slug={post.slug} />
+              </div>
+
+              {/* Cover Image Banner (Original Source or Unique Generated Gabvia Cover) */}
+              <div className="pt-2">
+                <div className="relative w-full aspect-[1200/630] rounded-2xl sm:rounded-3xl overflow-hidden border border-zinc-800/90 bg-zinc-950 shadow-2xl">
+                  <BlogCoverImage
+                    src={post.coverImage}
+                    title={post.title}
+                    category={post.category}
+                    slug={post.slug}
+                    publishedAt={post.publishedAt}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
               </div>
             </div>
           </div>

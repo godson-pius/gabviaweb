@@ -62,6 +62,7 @@ export interface BlogPost {
   readTime: string;
   author: BlogPostAuthor;
   tags: string[];
+  coverImage?: string;
   source?: BlogPostSource;
   seo: {
     metaTitle: string;

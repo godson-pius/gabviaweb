@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { BlogHeader } from "@/components/blog/BlogHeader";
+import { BlogCoverImage } from "@/components/blog/BlogCoverImage";
 import { BlogFooter } from "@/components/blog/BlogFooter";
 import {
   BLOG_POSTS,
@@ -291,9 +292,22 @@ export default function BlogIndexPage() {
                   return (
                     <article
                       key={post.slug}
-                      className="flex flex-col justify-between rounded-3xl border border-zinc-800 bg-zinc-900/40 p-7 hover:bg-zinc-900/70 hover:border-zinc-700 transition-all shadow-sm group"
+                      className="flex flex-col justify-between rounded-3xl border border-zinc-800 bg-zinc-900/40 overflow-hidden hover:bg-zinc-900/70 hover:border-zinc-700 transition-all shadow-sm group"
                     >
-                      <div className="space-y-4">
+                      <div>
+                        {/* Cover Thumbnail (Original or Unique Generated Gabvia News Cover) */}
+                        <Link href={`/blog/${post.slug}`} className="block relative aspect-[1200/630] w-full overflow-hidden border-b border-zinc-800/80 bg-zinc-950">
+                          <BlogCoverImage
+                            src={post.coverImage}
+                            title={post.title}
+                            category={post.category}
+                            slug={post.slug}
+                            publishedAt={post.publishedAt}
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                          />
+                        </Link>
+
+                        <div className="p-6 sm:p-7 space-y-4">
                         {/* Meta row */}
                         <div className="flex items-center justify-between gap-2 text-xs font-mono">
                           <span
@@ -334,10 +348,11 @@ export default function BlogIndexPage() {
                             </span>
                           ))}
                         </div>
+                        </div>
                       </div>
 
                       {/* Footer: Author & Read Link */}
-                      <div className="pt-6 mt-6 border-t border-zinc-800/80 flex items-center justify-between text-xs font-mono">
+                      <div className="px-6 sm:px-7 pb-6 pt-5 border-t border-zinc-800/80 flex items-center justify-between text-xs font-mono">
                         <div className="flex items-center gap-2">
                           <div className="w-6 h-6 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center p-0.5">
                             <Image src="/logo.png" alt="Gabvia" width={16} height={16} className="object-contain" />

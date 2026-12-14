@@ -14,6 +14,7 @@ interface RawFeedItem {
   title: string;
   link: string;
   summary: string;
+  imageUrl?: string;
   pubDate?: string;
   sourceName: string;
   topic: AutoNewsTopic;
@@ -257,6 +258,38 @@ function extractAtomLink(block: string): string {
   return extractTag(block, "link");
 }
 
+function extractFeedImage(block: string): string | undefined {
+  const patterns = [
+    /<media:content[^>]+url=["']([^"']+)["'][^>]*>/i,
+    /<media:thumbnail[^>]+url=["']([^"']+)["'][^>]*>/i,
+    /<enclosure[^>]+type=["']image\/[^"']+["'][^>]+url=["']([^"']+)["'][^>]*>/i,
+    /<enclosure[^>]+url=["']([^"']+)["'][^>]+type=["']image\/[^"']+["'][^>]*>/i,
+    /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/i,
+  ];
+  for (const regex of patterns) {
+    const match = block.match(regex);
+    if (match?.[1] && /^https?:\/\//i.test(match[1])) {
+      return match[1].trim();
+    }
+  }
+  return undefined;
+}
+
+export function buildGabviaFallbackCoverUrl(post: {
+  title: string;
+  category: string;
+  slug: string;
+  publishedAt?: string;
+}): string {
+  const params = new URLSearchParams({
+    title: post.title.slice(0, 110),
+    category: post.category,
+    slug: post.slug,
+    ...(post.publishedAt ? { date: post.publishedAt } : {}),
+  });
+  return `/api/blog/og?${params.toString()}`;
+}
+
 async function fetchRssFeed(source: FeedSource): Promise<RawFeedItem[]> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
@@ -287,12 +320,14 @@ async function fetchRssFeed(source: FeedSource): Promise<RawFeedItem[]> {
         extractTag(block, "summary") ||
         extractTag(block, "content");
       const pubDate = extractTag(block, "pubDate") || extractTag(block, "updated");
+      const imageUrl = extractFeedImage(block);
 
       if (title && link && title.length > 15) {
         items.push({
           title,
           link,
           summary: summary.slice(0, 600),
+          imageUrl,
           pubDate,
           sourceName: source.name,
           topic: source.topic,
@@ -443,16 +478,27 @@ Return ONLY valid raw JSON (no markdown fences) matching this exact structure:
     ? ["Tech News", "AI", "Innovation", "Gabvia"]
     : ["Language News", "Global Communication", "Multilingual", "Gabvia"];
 
+  const categoryLabel = isTech ? "Tech & AI" : "News & Announcements";
+  const coverImage =
+    item.imageUrl ||
+    buildGabviaFallbackCoverUrl({
+      title: parsed.title,
+      category: categoryLabel,
+      slug,
+      publishedAt: formattedDate,
+    });
+
   return {
     slug,
     title: parsed.title,
     subtitle: parsed.subtitle,
     excerpt: parsed.excerpt,
-    category: isTech ? "Tech & AI" : "News & Announcements",
+    category: categoryLabel,
     categorySlug: isTech ? "tech-ai" : "news",
     publishedAt: formattedDate,
     isoDate: now.toISOString(),
     readTime: parsed.readTime || "3 min read",
+    coverImage,
     author: {
       name: "Gabvia News Desk",
       role: isTech ? "Tech & AI Briefing" : "Language & Global Desk",
