@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, Share, PlusSquare, Smartphone, X, CheckCircle2 } from "lucide-react";
+import { Download, Share, PlusSquare, Smartphone, X, CheckCircle2, ExternalLink, Sparkles } from "lucide-react";
+
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=app.gabvia&pcampaignid=web_share";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -24,6 +27,8 @@ export function InstallPwaButton({
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
+  const [showAndroidPlayModal, setShowAndroidPlayModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
 
@@ -39,10 +44,11 @@ export function InstallPwaButton({
       return;
     }
 
-    // 2. Detect iOS Safari (no native beforeinstallprompt)
+    // 2. Detect iOS Safari & Android
     const ua = window.navigator.userAgent;
     const iosDevice = /iPad|iPhone|iPod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream;
     setIsIos(iosDevice);
+    setIsAndroid(/Android/i.test(ua));
 
     // 3. Register lightweight service worker so Chrome/Edge/Android mark the route installable
     if ("serviceWorker" in navigator) {
@@ -73,7 +79,8 @@ export function InstallPwaButton({
     };
   }, []);
 
-  const handleInstallClick = async () => {
+  const proceedWithPwaInstall = async () => {
+    setShowAndroidPlayModal(false);
     if (deferredPrompt) {
       try {
         await deferredPrompt.prompt();
@@ -90,6 +97,14 @@ export function InstallPwaButton({
 
     // Fallback: show clean platform-specific Add to Home Screen instructions
     setShowGuideModal(true);
+  };
+
+  const handleInstallClick = async () => {
+    if (isAndroid) {
+      setShowAndroidPlayModal(true);
+      return;
+    }
+    await proceedWithPwaInstall();
   };
 
   // Hide button if already running as installed PWA
@@ -137,6 +152,82 @@ export function InstallPwaButton({
             </>
           )}
         </button>
+      )}
+
+      {/* Android Play Store Recommendation Modal (with Continue Installing PWA option) */}
+      {showAndroidPlayModal && (
+        <div
+          onClick={() => setShowAndroidPlayModal(false)}
+          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border p-5 sm:p-6 shadow-2xl space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${
+              isDark
+                ? "bg-zinc-950 border-zinc-800 text-zinc-100"
+                : "bg-white border-zinc-200 text-zinc-900"
+            }`}
+          >
+            <div className="w-10 h-1 rounded-full bg-zinc-700/60 mx-auto sm:hidden" aria-hidden="true" />
+
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-blue-400">
+                    <Sparkles className="w-3 h-3" />
+                    Recommended for Android
+                  </span>
+                  <h3 className="text-base font-bold leading-tight mt-0.5">
+                    Get {appName} on Google Play
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAndroidPlayModal(false)}
+                className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
+                  isDark ? "hover:bg-zinc-800 text-zinc-400" : "hover:bg-zinc-100 text-zinc-600"
+                }`}
+                aria-label="Close Play Store suggestion"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? "text-zinc-300" : "text-zinc-600"}`}>
+              For the best experience on Android — including faster performance, native push notifications, and smoother voice calls — we recommend downloading the official {appName} app from Google Play.
+            </p>
+
+            <div className="space-y-2.5 pt-1">
+              <a
+                href={PLAY_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setShowAndroidPlayModal(false)}
+                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all"
+              >
+                <span>Get it on Google Play</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void proceedWithPwaInstall()}
+                className={`w-full py-2.5 px-4 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  isDark
+                    ? "border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950"
+                }`}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Continue installing Web App (PWA) anyway</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Platform-Specific Install Guide Modal (iOS Safari & Browsers without native prompt) */}

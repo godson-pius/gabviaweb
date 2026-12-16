@@ -110,10 +110,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: "/favicon-icon.png", sizes: "512x512", type: "image/png" },
       { url: "/favicon.ico", sizes: "any" },
-      { url: "/logo.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/logo.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/favicon-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 

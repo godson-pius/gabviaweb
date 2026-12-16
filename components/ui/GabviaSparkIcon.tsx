@@ -7,9 +7,9 @@ export interface GabviaSparkIconProps extends React.SVGProps<SVGSVGElement> {
 }
 
 /**
- * Premium Gabvia Brand Icon crafted directly from the official Gabvia logo:
- * Circular speech-bubble ring with bottom-left tail, bold geometric "G",
- * and the signature sweeping horizon bridge arc in Gabvia's electric-blue-to-cyan gradient.
+ * Modern, minimal Gabvia AI Spark icon:
+ * Precision-crafted 4-point luminous star with a subtle companion glint,
+ * rendered in Gabvia's signature electric-blue-to-cyan gradient (or custom color).
  */
 export function GabviaSparkIcon({
   size = 16,
@@ -18,10 +18,11 @@ export function GabviaSparkIcon({
   ...rest
 }: GabviaSparkIconProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const brandGradId = `gabviaLogoGrad_${uid}`;
-  const sheenGradId = `gabviaLogoSheen_${uid}`;
+  const mainGradId = `gabviaSparkMain_${uid}`;
+  const accentGradId = `gabviaSparkAccent_${uid}`;
 
-  const strokeFill = color ? color : `url(#${brandGradId})`;
+  const primaryFill = color ? color : `url(#${mainGradId})`;
+  const secondaryFill = color ? color : `url(#${accentGradId})`;
 
   return (
     <svg
@@ -36,62 +37,45 @@ export function GabviaSparkIcon({
     >
       <defs>
         <linearGradient
-          id={brandGradId}
-          x1="2"
-          y1="20"
-          x2="22"
-          y2="4"
+          id={mainGradId}
+          x1="3"
+          y1="21"
+          x2="21"
+          y2="3"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="#005EFF" />
-          <stop offset="52%" stopColor="#00A3FF" />
-          <stop offset="100%" stopColor="#00E8F0" />
+          <stop offset="0%" stopColor="#1D63FF" />
+          <stop offset="50%" stopColor="#2496FF" />
+          <stop offset="100%" stopColor="#3EE8F0" />
         </linearGradient>
         <linearGradient
-          id={sheenGradId}
-          x1="0.7"
-          y1="14.6"
-          x2="23.3"
-          y2="11.2"
+          id={accentGradId}
+          x1="15"
+          y1="9"
+          x2="22"
+          y2="2"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor={color || "#005EFF"} />
-          <stop offset="50%" stopColor={color || "#00B8FF"} />
-          <stop offset="100%" stopColor={color || "#00F0F5"} />
+          <stop offset="0%" stopColor="#2496FF" />
+          <stop offset="100%" stopColor="#6CF4F8" />
         </linearGradient>
       </defs>
 
-      {/* Upper Circular Chat-Bubble Arc */}
+      {/* Primary sleek 4-point concave diamond spark */}
       <path
-        d="M4.63 10.75A7.4 7.4 0 0 1 19.37 10.75"
-        stroke={strokeFill}
-        strokeWidth="1.9"
-        strokeLinecap="round"
+        d="M10.5 3C11.15 7.45 12.55 8.85 17 9.5C12.55 10.15 11.15 11.55 10.5 16C9.85 11.55 8.45 10.15 4 9.5C8.45 8.85 9.85 7.45 10.5 3Z"
+        fill={primaryFill}
       />
 
-      {/* Lower Chat-Bubble Arc with Signature Bottom-Left Speech Tail */}
+      {/* Secondary precision glint (bottom-right) */}
       <path
-        d="M19.1 13.5A7.4 7.4 0 0 1 8.9 18.1L5.9 19.45C5.35 19.7 4.82 19.18 5.05 18.62L6.25 16.15A7.4 7.4 0 0 1 4.9 13.5"
-        stroke={strokeFill}
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M17.5 13.5C17.88 15.85 18.65 16.62 21 17C18.65 17.38 17.88 18.15 17.5 20.5C17.12 18.15 16.35 17.38 14 17C16.35 16.62 17.12 15.85 17.5 13.5Z"
+        fill={secondaryFill}
+        opacity={color ? 0.85 : 1}
       />
 
-      {/* Inner Bold Geometric "G" */}
-      <path
-        d="M14.55 8.95A3.65 3.65 0 1 0 14.8 13.55V12.05"
-        stroke={strokeFill}
-        strokeWidth="2.15"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Signature Sweeping Horizon Bridge Arc (integrating the G crossbar) */}
-      <path
-        d="M0.7 14.6Q12 8.2 23.3 14.6Q12 11.4 0.7 14.6Z"
-        fill={color ? color : `url(#${sheenGradId})`}
-      />
+      {/* Subtle micro-glint (top-right) */}
+      <circle cx="18.25" cy="5.75" r="1.25" fill={secondaryFill} opacity={color ? 0.65 : 0.9} />
     </svg>
   );
 }

@@ -346,11 +346,11 @@ export function AppWorkflow3D({ theme = "dark", className = "" }: AppWorkflow3DP
 
     // Animation Loop
     let animId: number;
-    let clock = new THREE.Clock();
+    const startTime = performance.now();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      const elapsedTime = clock.getElapsedTime();
+      const elapsedTime = (performance.now() - startTime) / 1000;
 
       // Smooth rotation damping
       if (!isDragging) {
