@@ -276,9 +276,19 @@ export const POPULAR_LANGUAGES: string[] = [
   'Chinese',
 ];
 
+const dynamicLanguageMetadata: Record<string, LanguageInfo> = {};
+
+export function registerDynamicLanguageMetadata(entries: Record<string, LanguageInfo>) {
+  for (const key of Object.keys(dynamicLanguageMetadata)) {
+    delete dynamicLanguageMetadata[key];
+  }
+  Object.assign(dynamicLanguageMetadata, entries);
+}
+
 export function getLanguageMetadata(name?: string | null): LanguageInfo {
   if (!name) return { name: 'English', code: 'en', flag: '🇺🇸', speechCode: 'en-US' };
   return (
+    dynamicLanguageMetadata[name] ||
     LANGUAGE_METADATA[name] || {
       name,
       code: 'en',

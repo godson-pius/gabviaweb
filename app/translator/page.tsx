@@ -5,10 +5,9 @@ import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
 import { useAuth } from "@/context/AuthContext";
 import {
   getLanguageMetadata,
-  LANGUAGES,
   MAX_MESSAGE_LENGTH,
-  POPULAR_LANGUAGES
 } from "@/lib/constants";
+import { useLanguages } from "@/hooks/useLanguages";
 import { transcribeAudio, translateText } from "@/lib/translation";
 import {
   DEFAULT_WEB_VOICE_ID,
@@ -52,6 +51,7 @@ interface TranslationHistoryItem {
 export default function TranslatorPage() {
   const router = useRouter();
   const { user, profile, gabPoints, deductPoints } = useAuth();
+  const { languages, popularLanguages } = useLanguages();
 
   const [fromLang, setFromLang] = useState<string>("English");
   const [toLang, setToLang] = useState<string>("Kinyarwanda");
@@ -116,9 +116,9 @@ export default function TranslatorPage() {
 
     const resolveLangName = (codeOrName: string): string | null => {
       const lower = codeOrName.trim().toLowerCase();
-      const byExact = LANGUAGES.find((l) => l.value.toLowerCase() === lower);
+      const byExact = languages.find((l) => l.value.toLowerCase() === lower);
       if (byExact) return byExact.value;
-      const byCode = LANGUAGES.find(
+      const byCode = languages.find(
         (l) => getLanguageMetadata(l.value).code.toLowerCase() === lower
       );
       return byCode ? byCode.value : null;
@@ -143,7 +143,7 @@ export default function TranslatorPage() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("to") || params.get("from")) return;
     }
-    if (profile?.native_language && LANGUAGES.some((l) => l.value === profile.native_language)) {
+    if (profile?.native_language && languages.some((l) => l.value === profile.native_language)) {
       setFromLang(profile.native_language);
       if (profile.native_language === "Kinyarwanda") {
         setToLang("English");
@@ -151,7 +151,7 @@ export default function TranslatorPage() {
         setToLang("Kinyarwanda");
       }
     }
-  }, [profile?.native_language]);
+  }, [profile?.native_language, languages]);
 
   // Load history from localStorage
   useEffect(() => {
@@ -480,10 +480,10 @@ export default function TranslatorPage() {
 
   // Filtered languages for modal picker
   const filteredLanguages = useMemo(() => {
-    if (!pickerSearch.trim()) return LANGUAGES;
+    if (!pickerSearch.trim()) return languages;
     const q = pickerSearch.toLowerCase();
-    return LANGUAGES.filter((l) => l.label.toLowerCase().includes(q) || l.value.toLowerCase().includes(q));
-  }, [pickerSearch]);
+    return languages.filter((l) => l.label.toLowerCase().includes(q) || l.value.toLowerCase().includes(q));
+  }, [pickerSearch, languages]);
 
   const fromMeta = getLanguageMetadata(fromLang);
   const toMeta = getLanguageMetadata(toLang);
@@ -578,7 +578,7 @@ export default function TranslatorPage() {
           {/* Horizontal Scrollable Popular Languages Strip */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <span className="text-[11px] font-semibold text-slate-500 mr-0.5 shrink-0">Popular:</span>
-            {POPULAR_LANGUAGES.slice(0, 6).map((lang) => {
+            {popularLanguages.slice(0, 6).map((lang) => {
               const meta = getLanguageMetadata(lang);
               return (
                 <button
@@ -1062,7 +1062,7 @@ export default function TranslatorPage() {
 
             {/* Popular Languages horizontal strip */}
             <div className="py-2 flex items-center gap-1.5 overflow-x-auto border-b border-slate-800/60 mb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {POPULAR_LANGUAGES.map((lang) => {
+              {popularLanguages.map((lang) => {
                 const meta = getLanguageMetadata(lang);
                 const isSelected = activePicker === "from" ? fromLang === lang : toLang === lang;
                 return (

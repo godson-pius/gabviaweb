@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
+import "./admin-v2.css";
+import LanguagesManager from "./LanguagesManager";
 
-type Section = "overview" | "users" | "messaging" | "revenue" | "feedback" | "insights";
+type Section = "overview" | "users" | "messaging" | "revenue" | "feedback" | "languages" | "insights";
 type TrendPoint = { label: string; activeUsers: number; messages: number; signups?: number };
 type UserSummary = { id: string; name: string; username: string; language: string; points: number; status: string; createdAt: string | null; updatedAt: string | null; lastActive: string | null; messages: number; textMessages: number; voiceMessages: number; conversations: number; translations: number; referralCode: string; referredBy: string; referredById: string | null; referrals: number; bonusPlan: string; signupPosition: number | null };
 type WaitlistEntry = { id: string; name: string; email: string; country: string; language: string; useCase: string; source: string; status: string; createdAt: string | null };
@@ -178,11 +180,12 @@ export default function AdminDashboard({ firebaseApiKey }: { firebaseApiKey: str
   const [feedbackSelectedTicketId, setFeedbackSelectedTicketId] = useState<string | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
-  const loadAnalytics = async (idToken: string) => {
+  const loadAnalytics = async (idToken: string, forceRefresh = false) => {
     setLoadingData(true);
     setDataError("");
     try {
-      const response = await fetch("/api/admin/analytics", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
+      const url = forceRefresh ? "/api/admin/analytics?refresh=1" : "/api/admin/analytics";
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
       const payload = await response.json() as DashboardData & { ok: boolean; error?: string };
       if (!response.ok || !payload.ok) throw new Error(payload.error ?? "Could not load analytics.");
       setData({ ...payload, adminRole: payload.adminRole ?? "owner", metrics: { ...emptyData.metrics, ...payload.metrics }, users: payload.users ?? payload.recentUsers ?? [], waitlist: payload.waitlist ?? [], paymentTransactions: payload.paymentTransactions ?? [], insights: payload.insights ?? emptyData.insights, auditLogs: payload.auditLogs ?? [], feedback: payload.feedback ?? [] });
@@ -240,7 +243,7 @@ export default function AdminDashboard({ firebaseApiKey }: { firebaseApiKey: str
       const response = await fetch("/api/admin/user-actions", { method: action === "delete" ? "DELETE" : "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ userId, action, confirmation }) });
       const payload = await response.json() as { ok?: boolean; error?: string };
       if (!response.ok || !payload.ok) throw new Error(payload.error ?? "Could not update the account.");
-      await loadAnalytics(token);
+      await loadAnalytics(token, true);
     } catch (actionError) {
       setDataError(actionError instanceof Error ? actionError.message : "Could not update the account.");
     } finally {
@@ -256,7 +259,7 @@ export default function AdminDashboard({ firebaseApiKey }: { firebaseApiKey: str
       const response = await fetch("/api/admin/user-actions", { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ userIds, action, confirmation }) });
       const payload = await response.json() as { ok?: boolean; requested?: number; succeeded?: number; failed?: number; error?: string };
       if (!response.ok || !payload.ok) throw new Error(payload.error ?? "Could not process the selected accounts.");
-      await loadAnalytics(token);
+      await loadAnalytics(token, true);
       return payload;
     } catch (actionError) {
       setDataError(actionError instanceof Error ? actionError.message : "Could not process the selected accounts.");
@@ -368,11 +371,275 @@ export default function AdminDashboard({ firebaseApiKey }: { firebaseApiKey: str
   const maxRevenue = Math.max(...data.trends.revenue.map((item) => item.byCurrency.find((total) => total.currency === chartCurrency)?.amount ?? 0), 1);
   const greeting = getGreeting();
 
-  return <div className="admin-app"><aside className="admin-sidebar"><div className="admin-brand"><Image src="/logo.png" alt="" width={31} height={31} /><span>gabvia</span><b>ADMIN</b></div><div className="admin-workspace"><span className="workspace-avatar">G</span><span><strong>Gabvia HQ</strong><small>Analytics workspace</small></span><span className="workspace-chevron">⌄</span></div><nav className="admin-nav" aria-label="Admin navigation"><p>Workspace</p>{([["overview", "Overview", "grid"], ["users", "Users", "users"], ["messaging", "Messaging", "message"], ["revenue", "Revenue", "wallet"], ["feedback", "Feedback", "chat"], ["insights", "Insights", "trend"]] as [Section, string, IconName][]).map(([key, label, icon]) => <button className={section === key ? "active" : ""} key={key} onClick={() => setSection(key)}><Icon name={icon} size={17} /><span>{label}</span>{key === "users" && <em>{formatNumber(data.metrics.totalUsers)}</em>}{key === "feedback" && (data.metrics.totalFeedback > 0 || (data.feedback?.length ?? 0) > 0) && <em className={data.metrics.newFeedbackCount > 0 ? "feedback-badge-new" : ""}>{formatNumber(data.metrics.totalFeedback || data.feedback?.length || 0)}</em>}</button>)}</nav><nav className="admin-nav admin-nav-secondary" aria-label="Settings navigation"><p>Manage</p><button onClick={() => setDataError("Settings are managed in the Gabvia project configuration.")}><Icon name="settings" size={17} /><span>Settings</span></button><button onClick={() => setDataError(data.warnings.length ? data.warnings.join(" · ") : "No active alerts.")}><Icon name="bell" size={17} /><span>Alerts</span><i className="alert-dot" /></button></nav><div className="sidebar-bottom"><div className="admin-user"><span className="admin-user-avatar">{(adminEmail || "A").slice(0, 1).toUpperCase()}</span><span><strong>{adminEmail || "Admin"}</strong><small>{data.adminRole} role</small></span></div><button className="logout-button" aria-label="Sign out" onClick={logout}><Icon name="logout" size={16} /></button></div></aside><main className="admin-main"><header className="admin-header"><div><div className="admin-breadcrumb">Workspace <span>/</span> <b>{section[0].toUpperCase() + section.slice(1)}</b></div><h1>{section === "overview" ? `${greeting}, admin` : section === "feedback" ? "User feedback & support" : `${section[0].toUpperCase() + section.slice(1)} analytics`}</h1><p>{section === "overview" ? "Here's what's happening across Gabvia today." : section === "feedback" ? "Review user feedback, feature suggestions, bug reports, and support queries." : `A closer look at Gabvia ${section} and the signals that matter.`}</p></div><div className="admin-header-actions"><button className="icon-button" onClick={() => { setSearchOpen(true); setNotificationsOpen(false); }} aria-label="Search users"><Icon name="search" size={17} /></button><button className="icon-button notification-button" onClick={() => { setNotificationsOpen(true); setSearchOpen(false); }} aria-label="Show alerts"><Icon name="bell" size={17} /><i /></button><button className="admin-refresh" onClick={() => void loadAnalytics(token)} disabled={loadingData}><Icon name="refresh" size={15} /> {loadingData ? "Refreshing" : "Refresh data"}</button></div></header>{dataError && <div className="admin-alert error"><span>!</span><p>{dataError}</p><button onClick={() => { setDataError(""); void loadAnalytics(token); }}>Retry</button></div>}{data.warnings.length > 0 && <div className="admin-alert warning"><span>i</span><p>Some payment providers could not be reached. Product analytics are still live.</p><small>{data.warnings.join(" · ")}</small></div>}{section === "overview" && <Overview data={data} activeTrend={activeTrend} period={period} setPeriod={setPeriod} maxLanguageUsers={maxLanguageUsers} setSection={setSection} onSelectFeedbackTicket={(ticketId) => { setFeedbackSelectedTicketId(ticketId); setSection("feedback"); }} />}{section === "users" && <UsersSection key={searchSelectedUserId ?? "users"} data={data} activeTrend={activeTrend} period={period} setPeriod={setPeriod} onAccountAction={handleAccountAction} onBulkAccountAction={handleBulkAccountAction} onAddPoints={handleAddPoints} initialSelectedUserId={searchSelectedUserId} />}{section === "messaging" && <MessagingSection data={data} activeTrend={activeTrend} period={period} setPeriod={setPeriod} token={token} />}{section === "revenue" && <RevenueSection data={data} maxRevenue={maxRevenue} chartCurrency={chartCurrency} availableCurrencies={availableCurrencies} selectedCurrency={chartCurrency} onCurrencyChange={setSelectedCurrency} />}{section === "feedback" && <FeedbackSection key={feedbackSelectedTicketId ?? "feedback"} data={data} onFeedbackAction={handleFeedbackAction} initialSelectedTicketId={feedbackSelectedTicketId} onOpenUserProfile={(userId) => { setSearchSelectedUserId(userId); setSection("users"); }} />}{section === "insights" && <InsightsSection data={data} />}{searchOpen && <AdminSearchModal users={data.users ?? []} feedback={data.feedback ?? []} onClose={() => setSearchOpen(false)} onOpenUsers={(userId) => { setSearchSelectedUserId(userId ?? null); setSection("users"); setSearchOpen(false); }} onOpenFeedback={(ticketId) => { setFeedbackSelectedTicketId(ticketId ?? null); setSection("feedback"); setSearchOpen(false); }} />}{notificationsOpen && <AdminNotificationsModal data={data} onClose={() => setNotificationsOpen(false)} />}</main></div>;
+  const adminFirstName = adminEmail ? adminEmail.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Admin";
+  const navItems: [Section, string, IconName][] = [
+    ["overview", "Overview", "grid"],
+    ["users", "Users", "users"],
+    ["messaging", "Messaging", "message"],
+    ["revenue", "Revenue", "wallet"],
+    ["feedback", "Feedback", "chat"],
+    ["languages", "Languages", "globe"],
+    ["insights", "Insights", "trend"],
+  ];
+
+  const sectionMeta: Record<Section, { title: string; accent: string; sub: string }> = {
+    overview: { title: "Welcome Back,", accent: adminFirstName, sub: "Here's a clean pulse of Gabvia across mobile & web today." },
+    users: { title: "User", accent: "Directory", sub: "Manage accounts, GAB points, referrals, and growth cohorts." },
+    messaging: { title: "Messaging &", accent: "Broadcasts", sub: "Track conversation volume, translations, and community emails." },
+    revenue: { title: "Revenue &", accent: "Monetization", sub: "Monitor store and web payments separated by currency." },
+    feedback: { title: "Community", accent: "Feedback", sub: "Review user queries, feature ideas, and support tickets." },
+    languages: { title: "Languages", accent: "Catalog", sub: "Verify, add, and sync languages live to Gabvia Web & Mobile." },
+    insights: { title: "Product", accent: "Insights", sub: "Retention cohorts, activation funnel, system health, and audit logs." },
+  };
+  const currentMeta = sectionMeta[section];
+
+  return (
+    <div className="qx-admin">
+      <div className="qx-shell">
+        {/* Top Floating Pill Bar */}
+        <header className="qx-topbar">
+          <div className="qx-brand">
+            <span className="qx-brand-mark">
+              <Image src="/logo.png" alt="Gabvia" width={26} height={26} />
+            </span>
+            <span className="qx-brand-name">gabvia</span>
+            <span className="qx-brand-badge">Admin</span>
+          </div>
+
+          <nav className="qx-topnav" aria-label="Primary admin sections">
+            {navItems.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`qx-topnav-btn ${section === key ? "active" : ""}`}
+                onClick={() => setSection(key)}
+              >
+                <span>{label}</span>
+                {key === "feedback" && data.metrics.newFeedbackCount > 0 && (
+                  <span className="qx-topnav-badge alert">{formatNumber(data.metrics.newFeedbackCount)}</span>
+                )}
+              </button>
+            ))}
+          </nav>
+
+          <div className="qx-topbar-right">
+            <button
+              type="button"
+              className="qx-circle-btn"
+              onClick={() => { setSearchOpen(true); setNotificationsOpen(false); }}
+              aria-label="Search users and tickets"
+              title="Search"
+            >
+              <Icon name="search" size={16} />
+            </button>
+            <button
+              type="button"
+              className="qx-circle-btn"
+              onClick={() => { setNotificationsOpen(true); setSearchOpen(false); }}
+              aria-label="Notifications"
+              title="Notifications"
+            >
+              <Icon name="bell" size={16} />
+              {(data.warnings.length > 0 || data.metrics.newFeedbackCount > 0) && <span className="qx-dot" />}
+            </button>
+            <div className="qx-avatar-pill">
+              <span className="qx-avatar-circle">{(adminEmail || "A").slice(0, 1).toUpperCase()}</span>
+              <span className="qx-avatar-meta">
+                <strong>{adminFirstName}</strong>
+                <small>{data.adminRole} role</small>
+              </span>
+            </div>
+          </div>
+        </header>
+
+        {/* Body: Slim Floating Left Icon Rail + Main Content */}
+        <div className="qx-body">
+          <aside className="qx-rail" aria-label="Quick navigation">
+            <div className="qx-rail-pod">
+              {(["overview", "users", "revenue", "messaging"] as Section[]).map((key) => {
+                const item = navItems.find(([k]) => k === key)!;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`qx-rail-btn ${section === key ? "active" : ""}`}
+                    onClick={() => setSection(key)}
+                    title={item[1]}
+                    aria-label={item[1]}
+                  >
+                    <Icon name={item[2]} size={18} />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="qx-rail-pod">
+              {(["languages", "feedback", "insights"] as Section[]).map((key) => {
+                const item = navItems.find(([k]) => k === key)!;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`qx-rail-btn ${section === key ? "active" : ""}`}
+                    onClick={() => setSection(key)}
+                    title={item[1]}
+                    aria-label={item[1]}
+                  >
+                    <Icon name={item[2]} size={18} />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="qx-rail-pod">
+              <button
+                type="button"
+                className="qx-rail-btn"
+                onClick={() => { setNotificationsOpen(true); setSearchOpen(false); }}
+                title="System alerts"
+                aria-label="System alerts"
+              >
+                <Icon name="settings" size={18} />
+              </button>
+              <button
+                type="button"
+                className="qx-rail-btn"
+                onClick={logout}
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <Icon name="logout" size={18} />
+              </button>
+            </div>
+          </aside>
+
+          <main className="qx-main">
+            {/* Hero Welcome Row */}
+            <div className="qx-hero-row">
+              <div>
+                <h1 className="qx-welcome">
+                  {currentMeta.title} <span>{currentMeta.accent}</span>
+                </h1>
+                <p className="qx-hero-sub">{currentMeta.sub}</p>
+              </div>
+              <div className="qx-hero-actions">
+                <button
+                  type="button"
+                  className="qx-pill-btn"
+                  onClick={() => void loadAnalytics(token, true)}
+                  disabled={loadingData}
+                >
+                  <Icon name="refresh" size={14} />
+                  <span>{loadingData ? "Refreshing…" : "Refresh Data"}</span>
+                </button>
+                {section !== "languages" && (
+                  <button
+                    type="button"
+                    className="qx-pill-btn primary"
+                    onClick={() => setSection("languages")}
+                  >
+                    <Icon name="globe" size={14} />
+                    <span>+ Add Language</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {dataError && (
+              <div className="qx-alert error">
+                <span>{dataError}</span>
+                <button type="button" onClick={() => { setDataError(""); void loadAnalytics(token); }}>Retry</button>
+              </div>
+            )}
+            {data.warnings.length > 0 && (
+              <div className="qx-alert warning">
+                <span>Some payment providers could not be reached — product analytics are live. ({data.warnings.join(" · ")})</span>
+              </div>
+            )}
+
+            {section === "overview" && (
+              <Overview
+                data={data}
+                activeTrend={activeTrend}
+                period={period}
+                setPeriod={setPeriod}
+                maxLanguageUsers={maxLanguageUsers}
+                setSection={setSection}
+                onSelectFeedbackTicket={(ticketId) => { setFeedbackSelectedTicketId(ticketId); setSection("feedback"); }}
+                onSelectUser={(userId) => { setSearchSelectedUserId(userId); setSection("users"); }}
+              />
+            )}
+            {section === "users" && (
+              <UsersSection
+                key={searchSelectedUserId ?? "users"}
+                data={data}
+                activeTrend={activeTrend}
+                period={period}
+                setPeriod={setPeriod}
+                onAccountAction={handleAccountAction}
+                onBulkAccountAction={handleBulkAccountAction}
+                onAddPoints={handleAddPoints}
+                initialSelectedUserId={searchSelectedUserId}
+              />
+            )}
+            {section === "messaging" && <MessagingSection data={data} activeTrend={activeTrend} period={period} setPeriod={setPeriod} token={token} />}
+            {section === "revenue" && <RevenueSection data={data} maxRevenue={maxRevenue} chartCurrency={chartCurrency} availableCurrencies={availableCurrencies} selectedCurrency={chartCurrency} onCurrencyChange={setSelectedCurrency} />}
+            {section === "feedback" && <FeedbackSection key={feedbackSelectedTicketId ?? "feedback"} data={data} onFeedbackAction={handleFeedbackAction} initialSelectedTicketId={feedbackSelectedTicketId} onOpenUserProfile={(userId) => { setSearchSelectedUserId(userId); setSection("users"); }} />}
+            {section === "languages" && <LanguagesManager token={token} languageBreakdown={data.breakdowns.languages} />}
+            {section === "insights" && <InsightsSection data={data} />}
+
+            {searchOpen && (
+              <AdminSearchModal
+                users={data.users ?? []}
+                feedback={data.feedback ?? []}
+                onClose={() => setSearchOpen(false)}
+                onOpenUsers={(userId) => { setSearchSelectedUserId(userId ?? null); setSection("users"); setSearchOpen(false); }}
+                onOpenFeedback={(ticketId) => { setFeedbackSelectedTicketId(ticketId ?? null); setSection("feedback"); setSearchOpen(false); }}
+              />
+            )}
+            {notificationsOpen && <AdminNotificationsModal data={data} onClose={() => setNotificationsOpen(false)} />}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function LoginScreen({ apiKeyConfigured, email, password, error, loading, setEmail, setPassword, onSubmit }: { apiKeyConfigured: boolean; email: string; password: string; error: string; loading: boolean; setEmail: (value: string) => void; setPassword: (value: string) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
-  return <main className="admin-login-page"><div className="admin-login-orbit orbit-left" /><div className="admin-login-orbit orbit-right" /><div className="admin-login-card"><div className="admin-login-brand"><Image src="/logo.png" alt="" width={45} height={45} /><span>gabvia</span></div><div className="admin-login-kicker">Private workspace</div><h1>Welcome back.</h1><p>Sign in to see how Gabvia is growing.</p><form onSubmit={onSubmit}><label>Email address<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@gabvia.app" required autoComplete="email" /></label><label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" required autoComplete="current-password" /></label>{error && <div className="login-error">{error}</div>}{!apiKeyConfigured && <div className="login-error">Firebase API configuration is missing from `gabviaweb/.env`.</div>}<button className="login-button" type="submit" disabled={loading || !apiKeyConfigured}>{loading ? "Signing in…" : "Sign in to dashboard"}<Icon name="arrow" size={17} /></button></form><small className="login-footnote">Admin access is restricted to approved Firebase accounts.</small></div><div className="login-logo-word">gabvia <span>analytics</span></div></main>;
+  return (
+    <main className="qx-login">
+      <div className="qx-login-card">
+        <div className="qx-brand">
+          <span className="qx-brand-mark">
+            <Image src="/logo.png" alt="Gabvia" width={26} height={26} />
+          </span>
+          <span className="qx-brand-name">gabvia</span>
+          <span className="qx-brand-badge">Admin</span>
+        </div>
+        <h1>Welcome back.</h1>
+        <p>Sign in to your Gabvia analytics &amp; operations workspace.</p>
+        <form onSubmit={onSubmit}>
+          <label>
+            Email address
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@gabvia.app" required autoComplete="email" />
+          </label>
+          <label>
+            Password
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" required autoComplete="current-password" />
+          </label>
+          {error && <div className="qx-login-error">{error}</div>}
+          {!apiKeyConfigured && <div className="qx-login-error">Firebase API configuration is missing from `gabviaweb/.env`.</div>}
+          <button className="qx-login-btn" type="submit" disabled={loading || !apiKeyConfigured}>
+            {loading ? "Signing in…" : "Sign in to workspace"}
+            <Icon name="arrow" size={16} />
+          </button>
+        </form>
+        <small style={{ fontSize: "12px", color: "#8a94a6", textAlign: "center" }}>
+          Restricted to approved Gabvia admin accounts.
+        </small>
+      </div>
+    </main>
+  );
 }
 
 function AdminSearchModal({ users, feedback = [], onClose, onOpenUsers, onOpenFeedback }: { users: UserSummary[]; feedback?: FeedbackItem[]; onClose: () => void; onOpenUsers: (userId?: string) => void; onOpenFeedback?: (ticketId?: string) => void }) {
@@ -390,8 +657,355 @@ function AdminNotificationsModal({ data, onClose }: { data: DashboardData; onClo
   return <div className="admin-utility-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="admin-utility-modal notification-modal" role="dialog" aria-modal="true" aria-labelledby="admin-notifications-title"><button className="admin-modal-close" onClick={onClose} aria-label="Close notifications"><Icon name="close" size={17} /></button><span className="utility-kicker">Workspace activity</span><h2 id="admin-notifications-title">Notifications</h2><div className={`notification-health ${systemStatus}`}><span className="notification-health-dot" /><span><strong>System health: {systemStatus}</strong><small>{data.lastUpdated ? `Last checked ${formatDate(data.lastUpdated)}` : "Waiting for the first data refresh"}</small></span></div>{data.warnings.length > 0 ? <div className="notification-group"><span className="notification-group-title">Needs attention</span>{data.warnings.map((warning) => <div className="notification-item warning-item" key={warning}><span>!</span><p>{warning}</p></div>)}</div> : <div className="notification-item success-item"><span>✓</span><p>No active system warnings.</p></div>}<div className="notification-group"><span className="notification-group-title">Recent admin actions</span>{auditLogs.length === 0 ? <EmptyState text="No recent account actions." /> : auditLogs.slice(0, 5).map((entry) => <div className="notification-item" key={entry.id}><span>•</span><p><b>{entry.action}</b> account action by {entry.adminEmail}<small>{formatDate(entry.createdAt)}</small></p></div>)}</div></section></div>;
 }
 
-function Overview({ data, activeTrend, period, setPeriod, maxLanguageUsers, setSection, onSelectFeedbackTicket }: { data: DashboardData; activeTrend: TrendPoint[]; period: "daily" | "monthly"; setPeriod: (period: "daily" | "monthly") => void; maxLanguageUsers: number; setSection: (section: Section) => void; onSelectFeedbackTicket?: (ticketId: string) => void }) {
-  return <><div className="stat-grid"><StatCard label="Total users" value={formatNumber(data.metrics.totalUsers)} change={`${formatNumber(data.metrics.referredUsers)} referred`} icon="users" /><StatCard label="Daily active users" value={formatNumber(data.metrics.dau)} change={`${data.metrics.activeRate}% of MAU`} icon="trend" tone="green" /><StatCard label="Monthly active users" value={formatNumber(data.metrics.mau)} change="Last 30 days" icon="grid" tone="violet" /><StatCard label="Gross revenue" value={formatMoney(data.metrics.grossRevenue)} change={`${formatNumber(data.metrics.paidTransactions)} paid transactions`} icon="wallet" tone="yellow" /></div><div className="admin-two-column"><section className="admin-panel engagement-panel"><PanelHeading eyebrow="Engagement" title="Active users" action={<div className="period-switch"><button className={period === "daily" ? "selected" : ""} onClick={() => setPeriod("daily")}>30 days</button><button className={period === "monthly" ? "selected" : ""} onClick={() => setPeriod("monthly")}>12 months</button></div>} /><div className="big-chart-stat"><strong>{formatNumber(period === "daily" ? data.metrics.mau : data.trends.monthly.reduce((sum, item) => sum + (item.activeUsers > 0 ? 1 : 0), 0))}</strong><span><i className="positive-dot" /> Unique active users</span></div><LineChart data={activeTrend} dataKey="activeUsers" /></section><section className="admin-panel language-panel"><PanelHeading eyebrow="Audience" title="Top languages" action={<Icon name="globe" size={17} />} /><div className="language-list">{data.breakdowns.languages.map((language) => <div className="language-row" key={language.name}><div className="language-label"><span>{language.name}</span><b>{formatNumber(language.users)}</b></div><div className="language-bar"><i style={{ width: `${(language.users / maxLanguageUsers) * 100}%` }} /></div></div>)}{data.breakdowns.languages.length === 0 && <EmptyState text="No user language data yet." />}</div></section></div><div className="admin-two-column lower-grid"><section className="admin-panel"><PanelHeading eyebrow="Users" title="New arrivals" action={<button className="panel-link" onClick={() => setSection("users")}>View all <Icon name="arrow" size={13} /></button>} /><UserTable users={data.recentUsers.slice(0, 5)} /></section><section className="admin-panel quick-panel"><PanelHeading eyebrow="Product pulse" title="At a glance" /><div className="pulse-grid"><div><span><Icon name="message" size={14} /> Messages this month</span><strong>{formatNumber(data.metrics.messagesThisMonth)}</strong></div><div><span><Icon name="grid" size={14} /> Conversations</span><strong>{formatNumber(data.metrics.totalConversations)}</strong></div><div><span><Icon name="mic" size={14} /> Translations</span><strong>{formatNumber(data.metrics.totalTranslations)}</strong></div><div><span><Icon name="wallet" size={14} /> Settled revenue</span><strong>{formatMoney(data.metrics.settledRevenue)}</strong></div><div><span><Icon name="chat" size={14} /> User feedback</span><strong>{formatNumber(data.metrics.totalFeedback || data.feedback?.length || 0)}</strong></div><div><span><Icon name="users" size={14} /> Early access</span><strong>{formatNumber(data.metrics.waitlistCount)}</strong></div><div><span><Icon name="download" size={14} /> Verified PWA installs</span><strong>{formatNumber(data.metrics.pwaInstalls)}</strong></div><div><span><Icon name="globe" size={14} /> PWA (iOS / And / Desk)</span><strong>{formatNumber(data.metrics.pwaInstallsIos)} / {formatNumber(data.metrics.pwaInstallsAndroid)} / {formatNumber(data.metrics.pwaInstallsDesktop)}</strong></div></div></section></div><RecentFeedbackPanel entries={(data.feedback ?? []).slice(0, 5)} onViewAll={() => setSection("feedback")} onSelectTicket={(ticketId) => { onSelectFeedbackTicket?.(ticketId); }} /><WaitlistPanel entries={data.waitlist} /></>;
+function SparkAreaChart({ values }: { values: number[] }) {
+  const pts = values.length >= 2 ? values : [0, 1, 0, 2, 1, 3];
+  const max = Math.max(...pts, 1);
+  const w = 260;
+  const h = 76;
+  const step = w / Math.max(pts.length - 1, 1);
+  const coords = pts.map((v, i) => [i * step, h - 8 - (v / max) * (h - 18)] as const);
+  const line = coords.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const area = `${line} L${w},${h} L0,${h} Z`;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "78px", display: "block" }} aria-hidden="true">
+      <defs>
+        <linearGradient id="qx-spark-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#247bff" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#247bff" stopOpacity="0.0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#qx-spark-fill)" />
+      <path d={line} fill="none" stroke="#247bff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Overview({
+  data,
+  activeTrend,
+  period,
+  setPeriod,
+  maxLanguageUsers,
+  setSection,
+  onSelectFeedbackTicket,
+  onSelectUser,
+}: {
+  data: DashboardData;
+  activeTrend: TrendPoint[];
+  period: "daily" | "monthly";
+  setPeriod: (period: "daily" | "monthly") => void;
+  maxLanguageUsers: number;
+  setSection: (section: Section) => void;
+  onSelectFeedbackTicket?: (ticketId: string) => void;
+  onSelectUser?: (userId: string) => void;
+}) {
+  // Sample 6 evenly spaced bars for the signature striped pill bar chart
+  const sampledBars = (() => {
+    const src = activeTrend.length > 0 ? activeTrend : [];
+    if (src.length <= 6) return src;
+    const out: TrendPoint[] = [];
+    const chunk = Math.ceil(src.length / 6);
+    for (let i = 0; i < src.length; i += chunk) {
+      const slice = src.slice(i, i + chunk);
+      const sumActive = slice.reduce((s, p) => s + p.activeUsers, 0);
+      const sumMessages = slice.reduce((s, p) => s + p.messages, 0);
+      out.push({
+        label: slice[slice.length - 1]?.label || slice[0]?.label || "",
+        activeUsers: Math.round(sumActive / slice.length),
+        messages: sumMessages,
+      });
+    }
+    return out.slice(-6);
+  })();
+
+  const peakBarValue = Math.max(...sampledBars.map((b) => b.activeUsers), 1);
+  const peakIndex = sampledBars.reduce(
+    (best, item, idx) => (item.activeUsers >= (sampledBars[best]?.activeUsers ?? -1) ? idx : best),
+    0
+  );
+
+  const revenueSpark = data.trends.revenue.slice(-8).map((m) => m.gross);
+  const recentFeedback = data.feedback ?? [];
+  const topLanguages = data.breakdowns.languages.slice(0, 5);
+
+  return (
+    <>
+      {/* Top 3-Column Bento Row */}
+      <div className="qx-bento-top">
+        {/* Left Column: Hero Emerald Card + Compact Monthly Messages KPI */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <section className="qx-card" style={{ gap: "14px" }}>
+            <div className="qx-card-header">
+              <div>
+                <h2>Platform Reach</h2>
+                <p>Registered accounts &amp; active pulse</p>
+              </div>
+              <button type="button" className="qx-expand-btn" onClick={() => setSection("users")} title="Open users" aria-label="Open users">
+                <Icon name="arrow" size={14} />
+              </button>
+            </div>
+
+            <div className="qx-emerald-card">
+              <div className="qx-emerald-top">
+                <span>Gabvia Community</span>
+                <span>{data.metrics.activeRate}% Active</span>
+              </div>
+              <div>
+                <div className="qx-emerald-value">{formatNumber(data.metrics.totalUsers)}</div>
+                <div style={{ fontSize: "12px", opacity: 0.88 }}>
+                  {formatNumber(data.metrics.dau)} daily · {formatNumber(data.metrics.mau)} monthly active
+                </div>
+              </div>
+              <div className="qx-emerald-foot">
+                <span>{formatNumber(data.metrics.referredUsers)} referred</span>
+                <span>{formatNumber(data.metrics.pwaInstalls)} PWA installs</span>
+              </div>
+            </div>
+          </section>
+
+          <div className="qx-mini-kpi">
+            <div>
+              <span>Messages this month</span>
+              <strong>{formatNumber(data.metrics.messagesThisMonth)}</strong>
+            </div>
+            <span className="qx-delta-pill">{formatNumber(data.metrics.totalTranslations)} translated</span>
+          </div>
+        </div>
+
+        {/* Center Column: Engagement Rate Striped Pill Bar Chart */}
+        <section className="qx-card" style={{ justifyContent: "space-between" }}>
+          <div className="qx-card-header">
+            <div className="qx-card-title-group">
+              <span className="qx-icon-badge">
+                <Icon name="trend" size={17} />
+              </span>
+              <div>
+                <h2>Engagement Rate</h2>
+                <p>Active users across recent periods</p>
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div className="qx-pill-switch">
+                <button type="button" className={period === "daily" ? "selected" : ""} onClick={() => setPeriod("daily")}>
+                  30 days
+                </button>
+                <button type="button" className={period === "monthly" ? "selected" : ""} onClick={() => setPeriod("monthly")}>
+                  12 mos
+                </button>
+              </div>
+              <button type="button" className="qx-expand-btn" onClick={() => setSection("messaging")} title="Open messaging" aria-label="Open messaging">
+                <Icon name="arrow" size={14} />
+              </button>
+            </div>
+          </div>
+
+          {sampledBars.length === 0 ? (
+            <EmptyState text="Activity data will appear as users engage." />
+          ) : (
+            <div className="qx-pill-bars">
+              {sampledBars.map((bar, index) => {
+                const isPeak = index === peakIndex && bar.activeUsers > 0;
+                const heightPct = Math.max(14, Math.round((bar.activeUsers / peakBarValue) * 100));
+                return (
+                  <div className="qx-pill-bar-col" key={`${bar.label}-${index}`}>
+                    <div className="qx-pill-bar-track">
+                      <div
+                        className={`qx-pill-bar ${isPeak ? "peak" : ""}`}
+                        style={{ height: `${heightPct}%` }}
+                        title={`${bar.label}: ${bar.activeUsers.toLocaleString()} active users`}
+                      >
+                        {isPeak && <span className="qx-pill-callout">{formatNumber(bar.activeUsers)}</span>}
+                      </div>
+                    </div>
+                    <span className="qx-pill-bar-label">{bar.label.slice(0, 6)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Right Column: Revenue Balance + Sparkline + Dual Pill Actions */}
+        <section className="qx-card" style={{ justifyContent: "space-between" }}>
+          <div className="qx-card-header">
+            <div>
+              <h2>Revenue Pulse</h2>
+              <p>Verified store &amp; web payments</p>
+            </div>
+            <button type="button" className="qx-expand-btn" onClick={() => setSection("revenue")} title="Open revenue" aria-label="Open revenue">
+              <Icon name="arrow" size={14} />
+            </button>
+          </div>
+
+          <div className="qx-balance-center">
+            <small>Gross Revenue ({formatNumber(data.metrics.paidTransactions)} paid)</small>
+            <strong>{formatMoney(data.metrics.grossRevenue)}</strong>
+          </div>
+
+          <SparkAreaChart values={revenueSpark} />
+
+          <div className="qx-dual-pills">
+            <button type="button" className="qx-pill-btn primary" onClick={() => setSection("revenue")}>
+              <span>Revenue</span>
+              <Icon name="arrow" size={13} />
+            </button>
+            <button type="button" className="qx-pill-btn soft" onClick={() => setSection("insights")}>
+              <span>Insights</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Bottom 2-Column Bento Row */}
+      <div className="qx-bento-bottom">
+        {/* Left Wide Card: Recent Members (Clean Borderless Table) */}
+        <section className="qx-card">
+          <div className="qx-card-header">
+            <div>
+              <h2>New Arrivals</h2>
+              <p>Latest people who joined Gabvia</p>
+            </div>
+            <button type="button" className="qx-expand-btn" onClick={() => setSection("users")} title="View all users" aria-label="View all users">
+              <Icon name="arrow" size={14} />
+            </button>
+          </div>
+
+          {data.recentUsers.length === 0 ? (
+            <EmptyState text="No users found yet." />
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table className="qx-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Language</th>
+                    <th>Joined</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: "right" }}>GAB Points</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.recentUsers.slice(0, 6).map((u) => (
+                    <tr
+                      key={u.id}
+                      onClick={() => onSelectUser?.(u.id)}
+                      style={{ cursor: onSelectUser ? "pointer" : "default" }}
+                    >
+                      <td>
+                        <div className="table-user">
+                          <span className={`table-avatar ${u.status === "suspended" ? "suspended" : ""}`}>
+                            {u.name.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span>
+                            <strong>{u.name}</strong>
+                            <small>@{u.username}</small>
+                          </span>
+                        </div>
+                      </td>
+                      <td style={{ color: "#4b5563" }}>{u.language || "English"}</td>
+                      <td style={{ color: "#8a94a6", whiteSpace: "nowrap" }}>{formatDate(u.createdAt)}</td>
+                      <td>
+                        <span className={`qx-status-dot ${u.status === "suspended" ? "danger" : ""}`}>
+                          {u.status === "suspended" ? "Suspended" : "Active"}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: "right", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+                        {formatNumber(u.points)} GAB
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Right Column: Top Languages + Community / Feedback Stack */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+          <section className="qx-card">
+            <div className="qx-card-header">
+              <div className="qx-card-title-group">
+                <span className="qx-icon-badge emerald">
+                  <Icon name="globe" size={16} />
+                </span>
+                <div>
+                  <h2>Top Languages</h2>
+                  <p>Most spoken across users</p>
+                </div>
+              </div>
+              <button type="button" className="qx-expand-btn" onClick={() => setSection("languages")} title="Manage languages" aria-label="Manage languages">
+                <Icon name="arrow" size={14} />
+              </button>
+            </div>
+            <div className="language-list">
+              {topLanguages.map((language) => (
+                <div className="language-row" key={language.name}>
+                  <div className="language-label">
+                    <span style={{ fontWeight: 500 }}>{language.name}</span>
+                    <b>{formatNumber(language.users)}</b>
+                  </div>
+                  <div className="language-bar">
+                    <i style={{ width: `${(language.users / maxLanguageUsers) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+              {topLanguages.length === 0 && <EmptyState text="No language data yet." />}
+            </div>
+          </section>
+
+          <section className="qx-card">
+            <div className="qx-card-header">
+              <div>
+                <h2>Community Inbox</h2>
+                <p>Feedback &amp; waitlist activity</p>
+              </div>
+              <button type="button" className="qx-expand-btn" onClick={() => setSection("feedback")} title="Open feedback" aria-label="Open feedback">
+                <Icon name="arrow" size={14} />
+              </button>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "baseline", gap: "10px" }}>
+              <strong style={{ fontSize: "28px", fontWeight: 700, letterSpacing: "-0.03em" }}>
+                {formatNumber(data.metrics.totalFeedback || recentFeedback.length)}
+              </strong>
+              <span className="qx-delta-pill soft">
+                {formatNumber(data.metrics.newFeedbackCount)} new · {formatNumber(data.metrics.waitlistCount)} waitlist
+              </span>
+            </div>
+
+            {recentFeedback.length > 0 && (
+              <div className="qx-avatar-stack">
+                {recentFeedback.slice(0, 4).map((item) => (
+                  <span
+                    key={item.id || item.ticketId}
+                    title={`${item.name || "User"}: ${item.subject}`}
+                    onClick={() => onSelectFeedbackTicket?.(item.ticketId || item.id)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {(item.name || item.email || "U").slice(0, 1).toUpperCase()}
+                  </span>
+                ))}
+                {recentFeedback.length > 4 && (
+                  <span className="more" onClick={() => setSection("feedback")} style={{ cursor: "pointer" }}>
+                    +{recentFeedback.length - 4}
+                  </span>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <RecentFeedbackPanel
+        entries={recentFeedback.slice(0, 4)}
+        onViewAll={() => setSection("feedback")}
+        onSelectTicket={(ticketId) => {
+          onSelectFeedbackTicket?.(ticketId);
+        }}
+      />
+      <WaitlistPanel entries={data.waitlist} />
+    </>
+  );
 }
 
 function RecentFeedbackPanel({ entries, onViewAll, onSelectTicket }: { entries: FeedbackItem[]; onViewAll: () => void; onSelectTicket: (ticketId: string) => void }) {

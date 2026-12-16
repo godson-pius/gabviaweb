@@ -34,12 +34,20 @@ type RevenueTransaction = {
 type PaymentLedgerTransaction = RevenueTransaction;
 
 const DAY = 24 * 60 * 60 * 1000;
+const ANALYTICS_CACHE_TTL_MS = 60 * 1000;
+const PROVIDER_TIMEOUT_MS = 8000;
+
+let cachedServiceToken: { token: string; expiresAt: number } | null = null;
+let cachedAnalyticsPayload: { data: Record<string, unknown>; expiresAt: number } | null = null;
 
 function encodeBase64Url(value: string | Buffer) {
   return Buffer.from(value).toString("base64url");
 }
 
 async function getGoogleAccessToken() {
+  if (cachedServiceToken && Date.now() < cachedServiceToken.expiresAt) {
+    return cachedServiceToken.token;
+  }
   const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n");
   if (!clientEmail || !privateKey) throw new Error("Service account is not configured.");
@@ -48,9 +56,10 @@ async function getGoogleAccessToken() {
   const signer = createSign("RSA-SHA256");
   signer.update(unsignedToken);
   const assertion = `${unsignedToken}.${encodeBase64Url(signer.sign(privateKey))}`;
-  const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }), cache: "no-store" });
+  const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }), cache: "no-store", signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) });
   const payload = await response.json() as { access_token?: string; error_description?: string };
   if (!response.ok || !payload.access_token) throw new Error(payload.error_description ?? "Could not authenticate service account.");
+  cachedServiceToken = { token: payload.access_token, expiresAt: Date.now() + 50 * 60 * 1000 };
   return payload.access_token;
 }
 
@@ -91,10 +100,24 @@ function decodeDocuments(rows: Array<{ document?: FirestoreDocument }>): Firesto
   });
 }
 
-async function runFirestoreCollection(collectionId: string, allDescendants = false, idToken?: string) {
+async function runFirestoreCollection(
+  collectionId: string,
+  allDescendants = false,
+  idToken?: string,
+  selectFields?: string[]
+) {
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const apiKey = process.env.FIREBASE_API_KEY;
   if (!projectId || !apiKey) throw new Error("Firebase server configuration is missing.");
+
+  const structuredQuery: Record<string, unknown> = {
+    from: [{ collectionId, allDescendants }],
+  };
+  if (selectFields && selectFields.length > 0) {
+    structuredQuery.select = {
+      fields: selectFields.map((fieldPath) => ({ fieldPath })),
+    };
+  }
 
   const response = await fetch(
     `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}`,
@@ -102,11 +125,7 @@ async function runFirestoreCollection(collectionId: string, allDescendants = fal
       method: "POST",
       headers: { "Content-Type": "application/json", ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
       cache: "no-store",
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId, allDescendants }],
-        },
-      }),
+      body: JSON.stringify({ structuredQuery }),
     },
   );
 
@@ -209,6 +228,7 @@ async function getFlutterwaveTransactions(from: Date, to: Date): Promise<Revenue
     const response = await fetch(`${baseUrl}/transactions?${params.toString()}`, {
       headers: { Authorization: `Bearer ${secretKey}`, Accept: "application/json" },
       cache: "no-store",
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     });
     const payload = await response.json() as { data?: Array<Record<string, unknown>>; meta?: { page_info?: { total_pages?: number } }; message?: string };
     if (!response.ok) throw new Error(payload.message ?? "Flutterwave returned an error.");
@@ -250,6 +270,7 @@ async function getMonnifyTransactions(from: Date, to: Date): Promise<RevenueTran
     method: "POST",
     headers: { Authorization: `Basic ${credentials}`, Accept: "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
   });
   const authPayload = await readProviderPayload(authResponse) as { responseBody?: { accessToken?: string }; responseMessage?: string; message?: string };
   if (!authResponse.ok || !authPayload.responseBody?.accessToken) {
@@ -267,9 +288,10 @@ async function getMonnifyTransactions(from: Date, to: Date): Promise<RevenueTran
       size: "100",
       paymentStatus: "PAID",
     });
-    const response = await fetch(`${baseUrl}/merchant/transactions/search?${params.toString()}`, {
+    const response = await fetch(`${baseUrl}/transactions/search?${params.toString()}`, {
       headers: { Authorization: `Bearer ${authPayload.responseBody.accessToken}`, Accept: "application/json" },
       cache: "no-store",
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     });
     const payload = await readProviderPayload(response) as { responseBody?: { content?: Array<Record<string, unknown>>; totalPages?: number }; responseMessage?: string; message?: string };
     if (!response.ok) throw new Error(payload.responseMessage ?? payload.message ?? `Monnify returned HTTP ${response.status}.`);
@@ -353,6 +375,16 @@ function getTranslationMessageIdFromPath(path?: string) {
 export async function GET(request: NextRequest) {
   try {
     const { email: adminEmail, idToken, role: adminRole } = await authorize(request);
+    const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1";
+
+    if (!forceRefresh && cachedAnalyticsPayload && Date.now() < cachedAnalyticsPayload.expiresAt) {
+      return NextResponse.json({
+        ...cachedAnalyticsPayload.data,
+        adminEmail,
+        adminRole,
+      });
+    }
+
     const { start: activityStart, end: activityEnd } = makeDateRange(365);
 
     // Acquire Google Service Account access token for administrative read of Firestore
@@ -365,65 +397,78 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Run ALL Firestore collection scans and external payment queries in a single parallel batch,
+    // projecting only the fields actually needed for high-volume collections (messages, translations, conversations).
     const [
-      profilesResult,
-      conversationsResult,
-      messagesResult,
-      translationsResult,
-      waitlistResult,
-      revenueResults,
-    ] = await Promise.all([
-      Promise.allSettled([runFirestoreCollection("profiles", false, adminToken)]),
-      Promise.allSettled([runFirestoreCollection("conversations", false, adminToken)]),
-      Promise.allSettled([runFirestoreCollection("messages", true, adminToken)]),
-      Promise.allSettled([runFirestoreCollection("translations", true, adminToken)]),
-      Promise.allSettled([runFirestoreCollection("waitlist", false, adminToken)]),
-      Promise.allSettled([
-        getFlutterwaveTransactions(activityStart, activityEnd),
-        getMonnifyTransactions(activityStart, activityEnd),
-      ]),
+      profilesSettled,
+      conversationsSettled,
+      messagesSettled,
+      translationsSettled,
+      waitlistSettled,
+      flutterwaveSettled,
+      monnifySettled,
+      paymentLedgerSettled,
+      reportsSettled,
+      supportQueriesSettled,
+      directFeedbackSettled,
+      auditLogsSettled,
+      pwaInstallsSettled,
+    ] = await Promise.allSettled([
+      runFirestoreCollection("profiles", false, adminToken),
+      runFirestoreCollection("conversations", false, adminToken, ["participants", "type", "last_message_at"]),
+      runFirestoreCollection("messages", true, adminToken, ["sender_id", "created_at", "type"]),
+      runFirestoreCollection("translations", true, adminToken, ["__name__"]),
+      runFirestoreCollection("waitlist", false, adminToken),
+      getFlutterwaveTransactions(activityStart, activityEnd),
+      getMonnifyTransactions(activityStart, activityEnd),
+      runFirestoreCollection("payment_transactions", false, adminToken),
+      runFirestoreCollection("reports", false, adminToken),
+      runFirestoreCollection("support_queries", false, adminToken),
+      runFirestoreCollection("feedback", false, adminToken),
+      runFirestoreCollection("admin_audit_logs", false, adminToken),
+      runFirestoreCollection("pwa_installs", false, adminToken),
     ]);
 
-    const profiles = profilesResult[0].status === "fulfilled" ? profilesResult[0].value : [];
-    const conversations = conversationsResult[0].status === "fulfilled" ? conversationsResult[0].value : [];
-    const messages = messagesResult[0].status === "fulfilled" ? messagesResult[0].value : [];
-    const translations = translationsResult[0].status === "fulfilled" ? translationsResult[0].value : [];
-    const waitlist = waitlistResult[0].status === "fulfilled" ? waitlistResult[0].value : [];
+    const profiles = profilesSettled.status === "fulfilled" ? profilesSettled.value : [];
+    const conversations = conversationsSettled.status === "fulfilled" ? conversationsSettled.value : [];
+    const messages = messagesSettled.status === "fulfilled" ? messagesSettled.value : [];
+    const translations = translationsSettled.status === "fulfilled" ? translationsSettled.value : [];
+    const waitlist = waitlistSettled.status === "fulfilled" ? waitlistSettled.value : [];
 
+    const revenueResults = [flutterwaveSettled, monnifySettled];
     const warnings: string[] = revenueResults.flatMap((result, index) => {
       if (result.status === "rejected") return [`${index === 0 ? "Flutterwave" : "Monnify"}: ${result.reason instanceof Error ? result.reason.message : "Could not load transactions."}`];
       return [];
     });
 
-    if (profilesResult[0].status === "rejected") {
-      warnings.push(`Profiles: ${profilesResult[0].reason instanceof Error ? profilesResult[0].reason.message : "Could not load profiles."}`);
+    if (profilesSettled.status === "rejected") {
+      warnings.push(`Profiles: ${profilesSettled.reason instanceof Error ? profilesSettled.reason.message : "Could not load profiles."}`);
     }
-    if (conversationsResult[0].status === "rejected") {
-      warnings.push(`Conversations: ${conversationsResult[0].reason instanceof Error ? conversationsResult[0].reason.message : "Could not load conversations."}`);
+    if (conversationsSettled.status === "rejected") {
+      warnings.push(`Conversations: ${conversationsSettled.reason instanceof Error ? conversationsSettled.reason.message : "Could not load conversations."}`);
     }
-    if (messagesResult[0].status === "rejected") {
-      warnings.push(`Messages: ${messagesResult[0].reason instanceof Error ? messagesResult[0].reason.message : "Could not load messages."}`);
+    if (messagesSettled.status === "rejected") {
+      warnings.push(`Messages: ${messagesSettled.reason instanceof Error ? messagesSettled.reason.message : "Could not load messages."}`);
     }
-    if (waitlistResult[0].status === "rejected") {
-      warnings.push(`Waitlist: ${waitlistResult[0].reason instanceof Error ? waitlistResult[0].reason.message : "Could not load waitlist."}`);
+    if (waitlistSettled.status === "rejected") {
+      warnings.push(`Waitlist: ${waitlistSettled.reason instanceof Error ? waitlistSettled.reason.message : "Could not load waitlist."}`);
     }
 
     const providerTransactions = revenueResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
-    const paymentLedgerResult = await Promise.allSettled([runFirestoreCollection("payment_transactions", false, adminToken)]);
-    let paymentRecords = paymentLedgerResult[0].status === "fulfilled" ? paymentLedgerResult[0].value : [];
-    if (paymentLedgerResult[0].status === "rejected") {
+    const paymentRecords = paymentLedgerSettled.status === "fulfilled" ? paymentLedgerSettled.value : [];
+    if (paymentLedgerSettled.status === "rejected") {
       warnings.push("Payment ledger: Could not load recorded successful payments.");
     }
 
-    const reportsResult = await Promise.allSettled([runFirestoreCollection("reports", false, adminToken)]);
-    let reportRecords = reportsResult[0].status === "fulfilled" ? reportsResult[0].value : [];
-
-    const [supportQueriesResult, directFeedbackResult] = await Promise.all([
-      Promise.allSettled([runFirestoreCollection("support_queries", false, adminToken)]),
-      Promise.allSettled([runFirestoreCollection("feedback", false, adminToken)]),
-    ]);
-    const supportRecords = supportQueriesResult[0]?.status === "fulfilled" ? supportQueriesResult[0].value : [];
-    const directFeedbackRecords = directFeedbackResult[0]?.status === "fulfilled" ? directFeedbackResult[0].value : [];
+    const reportsResult = [reportsSettled];
+    const reportRecords = reportsSettled.status === "fulfilled" ? reportsSettled.value : [];
+    const supportRecords = supportQueriesSettled.status === "fulfilled" ? supportQueriesSettled.value : [];
+    const directFeedbackRecords = directFeedbackSettled.status === "fulfilled" ? directFeedbackSettled.value : [];
+    const auditLogs: FirestoreRecord[] = auditLogsSettled.status === "fulfilled" ? auditLogsSettled.value : [];
+    if (auditLogsSettled.status === "rejected") {
+      warnings.push(`Audit log: ${auditLogsSettled.reason instanceof Error ? auditLogsSettled.reason.message : "Could not load audit events."}`);
+    }
+    const pwaInstallRecords: FirestoreRecord[] = pwaInstallsSettled.status === "fulfilled" ? pwaInstallsSettled.value : [];
 
     const ledgerTransactions: PaymentLedgerTransaction[] = paymentRecords
       .filter((record) => isSuccessfulStatus(record.status))
@@ -468,21 +513,6 @@ export async function GET(request: NextRequest) {
         return true;
       }),
     ].sort((left, right) => (parseDate(right.createdAt)?.getTime() ?? 0) - (parseDate(left.createdAt)?.getTime() ?? 0));
-
-    let auditLogs: FirestoreRecord[] = [];
-    try {
-      auditLogs = await runFirestoreCollection("admin_audit_logs", false, adminToken);
-    } catch (error) {
-      warnings.push(`Audit log: ${error instanceof Error ? error.message : "Could not load audit events."}`);
-    }
-
-    let pwaInstallRecords: FirestoreRecord[] = [];
-    try {
-      pwaInstallRecords = await runFirestoreCollection("pwa_installs", false, adminToken);
-    } catch {
-      // Collection may not exist yet before the first verified install
-      pwaInstallRecords = [];
-    }
 
     const now = new Date();
     const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -709,7 +739,7 @@ export async function GET(request: NextRequest) {
       return date ? date >= sevenDaysAgo : false;
     }).length;
 
-    return NextResponse.json({
+    const responsePayload = {
       ok: true,
       adminEmail,
       adminRole,
@@ -776,7 +806,14 @@ export async function GET(request: NextRequest) {
       paymentTransactions: transactions,
       auditLogs: auditLogEntries,
       feedback: feedbackList,
-    });
+    };
+
+    cachedAnalyticsPayload = {
+      data: responsePayload,
+      expiresAt: Date.now() + ANALYTICS_CACHE_TTL_MS,
+    };
+
+    return NextResponse.json(responsePayload);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load admin analytics.";
     const status = message.includes("not configured") || message.includes("allowlist") ? 403 : 401;

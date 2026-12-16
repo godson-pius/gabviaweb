@@ -3,11 +3,10 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import Link from "next/link";
 import {
-  LANGUAGES,
-  POPULAR_LANGUAGES,
   getLanguageMetadata,
   MAX_MESSAGE_LENGTH,
 } from "@/lib/constants";
+import { useLanguages } from "@/hooks/useLanguages";
 import { translateText, transcribeAudio } from "@/lib/translation";
 import { speakWithElevenLabs, stopSpeaking } from "@/lib/tts";
 import { useAuth } from "@/context/AuthContext";
@@ -46,6 +45,7 @@ export function QuickTranslatorModal({
   defaultTargetLanguage,
 }: QuickTranslatorModalProps) {
   const { user, profile, gabPoints, deductPoints } = useAuth();
+  const { languages } = useLanguages();
 
   const [fromLang, setFromLang] = useState<string>("English");
   const [toLang, setToLang] = useState<string>("Kinyarwanda");
@@ -84,13 +84,13 @@ export function QuickTranslatorModal({
   // Initialize languages & source text
   useEffect(() => {
     if (isOpen) {
-      if (profile?.native_language && LANGUAGES.some((l) => l.value === profile.native_language)) {
+      if (profile?.native_language && languages.some((l) => l.value === profile.native_language)) {
         setFromLang(profile.native_language);
         if (profile.native_language === "Kinyarwanda" && !defaultTargetLanguage) {
           setToLang("English");
         }
       }
-      if (defaultTargetLanguage && LANGUAGES.some((l) => l.value === defaultTargetLanguage)) {
+      if (defaultTargetLanguage && languages.some((l) => l.value === defaultTargetLanguage)) {
         setToLang(defaultTargetLanguage);
       } else if (!defaultTargetLanguage && profile?.native_language !== "Kinyarwanda") {
         setToLang("Kinyarwanda");
@@ -99,7 +99,7 @@ export function QuickTranslatorModal({
         setSourceText(initialText);
       }
     }
-  }, [isOpen, profile?.native_language, defaultTargetLanguage, initialText]);
+  }, [isOpen, profile?.native_language, defaultTargetLanguage, initialText, languages]);
 
   // Translate function
   const handleTranslate = useCallback(
@@ -333,10 +333,10 @@ export function QuickTranslatorModal({
   };
 
   const filteredLanguages = useMemo(() => {
-    if (!pickerSearch.trim()) return LANGUAGES;
+    if (!pickerSearch.trim()) return languages;
     const q = pickerSearch.toLowerCase();
-    return LANGUAGES.filter((l) => l.label.toLowerCase().includes(q) || l.value.toLowerCase().includes(q));
-  }, [pickerSearch]);
+    return languages.filter((l) => l.label.toLowerCase().includes(q) || l.value.toLowerCase().includes(q));
+  }, [pickerSearch, languages]);
 
   if (!isOpen) return null;
 

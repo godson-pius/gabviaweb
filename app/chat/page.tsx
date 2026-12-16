@@ -7,8 +7,8 @@ import { QuickTranslatorModal } from "@/components/chat/QuickTranslatorModal";
 import { InstallPwaButton } from "@/components/pwa/InstallPwaButton";
 import { WebVoicePlayer } from "@/components/chat/WebVoicePlayer";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguages } from "@/hooks/useLanguages";
 import { useWebChat } from "@/hooks/useWebChat";
-import { LANGUAGES } from "@/lib/constants";
 import { ALL_MILESTONES, MILESTONE_LABELS, MILESTONE_POINTS } from "@/lib/rewards";
 import { summarizeMessages } from "@/lib/translation";
 import {
@@ -85,6 +85,8 @@ export default function ChatPage() {
     recoverKeys,
     updateLanguage,
   } = useAuth();
+
+  const { languages } = useLanguages();
 
   // SpaceFS Theme Synchronization
   const [theme, setTheme] = useState<"light" | "dark">("dark");
@@ -2143,7 +2145,7 @@ export default function ChatPage() {
                     <span className="flex items-center gap-2.5">
                       <Globe className="w-4 h-4 text-sky-400" />
                       <span className="font-medium">
-                        {LANGUAGES.find((l) => l.value === (profile?.native_language || "English"))?.label ||
+                        {languages.find((l) => l.value === (profile?.native_language || "English"))?.label ||
                           profile?.native_language ||
                           "English"}
                       </span>
@@ -2178,7 +2180,7 @@ export default function ChatPage() {
                         )}
                       </div>
                       <div className="max-h-48 overflow-y-auto space-y-0.5 pr-1">
-                        {LANGUAGES.filter((l) => {
+                        {languages.filter((l) => {
                           const q = settingsLangSearch.trim().toLowerCase();
                           if (!q) return true;
                           return (

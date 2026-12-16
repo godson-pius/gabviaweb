@@ -21,13 +21,12 @@ import { createUserWithEmailAndPassword, User } from "firebase/auth";
 import { getOrGenerateKeyPair } from "@/lib/e2ee";
 import { COUNTRY_CODES, CountryCode } from "@/lib/countryCodes";
 import {
-  LANGUAGES,
-  POPULAR_LANGUAGES,
   getLanguageMetadata,
   EARLY_ADOPTER_LIMIT,
   EARLY_ADOPTER_PLAN,
   STANDARD_PLAN,
 } from "@/lib/constants";
+import { useLanguages } from "@/hooks/useLanguages";
 import {
   ArrowLeft,
   ArrowRight,
@@ -58,6 +57,7 @@ export default function SimplifiedOnboarding() {
   const refCode = searchParams.get("ref") || "";
 
   const { user, signInWithOtp, loading: authLoading } = useAuth();
+  const { languages, popularLanguages } = useLanguages();
 
   const [step, setStep] = useState<OnboardingStep>("input");
   const [authMethod, setAuthMethod] = useState<AuthMethod>("phone");
@@ -459,9 +459,9 @@ export default function SimplifiedOnboarding() {
 
   const filteredLanguages = useMemo(() => {
     const q = languageSearch.trim().toLowerCase();
-    if (!q) return LANGUAGES;
-    return LANGUAGES.filter((l) => l.label.toLowerCase().includes(q) || l.value.toLowerCase().includes(q));
-  }, [languageSearch]);
+    if (!q) return languages;
+    return languages.filter((l) => l.label.toLowerCase().includes(q) || l.value.toLowerCase().includes(q));
+  }, [languageSearch, languages]);
 
   return (
     <div className="min-h-dvh w-full bg-[#090d16] text-slate-100 flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] selection:bg-sky-500/30 selection:text-sky-200 relative overflow-x-hidden">
@@ -887,7 +887,7 @@ export default function SimplifiedOnboarding() {
                     Popular Languages
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    {POPULAR_LANGUAGES.slice(0, 8).map((lang) => {
+                    {popularLanguages.slice(0, 8).map((lang) => {
                       const meta = getLanguageMetadata(lang);
                       const isSelected = selectedLanguage === lang;
                       return (
