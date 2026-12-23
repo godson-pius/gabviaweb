@@ -1570,6 +1570,13 @@ export default function ChatPage() {
                                   </p>
                                 )}
                               </div>
+                            ) : msg.decryption_failed || msg.content === "Encrypted on an earlier device" ? (
+                              <p className={`flex items-center gap-1.5 text-xs italic ${isMe ? "text-white/75" : isDark ? "text-slate-400" : "text-zinc-500"}`}>
+                                <Lock className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                                <span>
+                                  {msg.content?.startsWith("🔒 Encrypted") ? "Restoring encrypted message..." : "Encrypted on an earlier device"}
+                                </span>
+                              </p>
                             ) : (
                               <p className="whitespace-pre-wrap break-words leading-relaxed select-text">
                                 {msg.content}

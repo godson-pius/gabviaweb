@@ -30,8 +30,18 @@ async function handleAutoNews(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const topicParam = searchParams.get("topic");
+    const validTopics: AutoNewsTopic[] = [
+      "pain-relief",
+      "use-case",
+      "feature",
+      "security",
+      "language",
+      "tech",
+    ];
     const preferredTopic: AutoNewsTopic | undefined =
-      topicParam === "language" || topicParam === "tech" ? topicParam : undefined;
+      topicParam && validTopics.includes(topicParam as AutoNewsTopic)
+        ? (topicParam as AutoNewsTopic)
+        : undefined;
 
     const { post, topic } = await generateAndPublishAutoNews(preferredTopic);
 

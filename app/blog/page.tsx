@@ -1,32 +1,32 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { BlogHeader } from "@/components/blog/BlogHeader";
 import { BlogCoverImage } from "@/components/blog/BlogCoverImage";
 import { BlogFooter } from "@/components/blog/BlogFooter";
-import {
-  BLOG_POSTS,
-  BLOG_CATEGORIES,
-  BlogPost,
-} from "@/lib/blog-data";
+import { BlogHeader } from "@/components/blog/BlogHeader";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
 import {
-  Search,
-  BookOpen,
+  BLOG_CATEGORIES,
+  BLOG_POSTS,
+  BlogPost,
+} from "@/lib/blog-data";
+import {
   ArrowRight,
-  Clock,
+  BookOpen,
   Calendar,
-  Tag,
-  Shield,
-  HeartHandshake,
-  TrendingUp,
-  Cpu,
-  Newspaper,
   CheckCircle2,
+  Clock,
+  Cpu,
+  HeartHandshake,
   Mail,
+  Newspaper,
+  Search,
+  Shield,
+  Tag,
+  TrendingUp,
 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import React, { useEffect, useMemo, useState } from "react";
 
 export default function BlogIndexPage() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
@@ -173,11 +173,10 @@ export default function BlogIndexPage() {
                       key={cat.slug}
                       type="button"
                       onClick={() => setSelectedCategory(cat.slug)}
-                      className={`whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-mono transition-all border ${
-                        isSelected
-                          ? "bg-zinc-100 text-zinc-950 border-white font-bold shadow-sm"
-                          : "bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:text-white hover:bg-zinc-800"
-                      }`}
+                      className={`whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-mono transition-all border ${isSelected
+                        ? "bg-zinc-100 text-zinc-950 border-white font-bold shadow-sm"
+                        : "bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:text-white hover:bg-zinc-800"
+                        }`}
                     >
                       {cat.name}
                     </button>
@@ -396,46 +395,46 @@ export default function BlogIndexPage() {
                         </Link>
 
                         <div className="p-6 sm:p-7 space-y-4">
-                        {/* Meta row */}
-                        <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${getCategoryBadgeClass(
-                              post.categorySlug
-                            )}`}
-                          >
-                            {getCategoryIcon(post.categorySlug)}
-                            <span>{post.category}</span>
-                          </span>
-
-                          <span className="text-zinc-500 flex items-center gap-1 text-[11px]">
-                            <Clock className="w-3 h-3 text-zinc-500" />
-                            {post.readTime}
-                          </span>
-                        </div>
-
-                        {/* Title & Excerpt */}
-                        <Link href={`/blog/${post.slug}`} className="block group-hover:text-sky-400 transition-colors">
-                          <h3 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug">
-                            {post.title}
-                          </h3>
-                        </Link>
-
-                        <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed line-clamp-3">
-                          {post.excerpt}
-                        </p>
-
-                        {/* Tags */}
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {post.tags.slice(0, 3).map((tag) => (
+                          {/* Meta row */}
+                          <div className="flex items-center justify-between gap-2 text-xs font-mono">
                             <span
-                              key={tag}
-                              className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-400 border border-zinc-700/60"
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${getCategoryBadgeClass(
+                                post.categorySlug
+                              )}`}
                             >
-                              <Tag className="w-2.5 h-2.5 text-zinc-500" />
-                              {tag}
+                              {getCategoryIcon(post.categorySlug)}
+                              <span>{post.category}</span>
                             </span>
-                          ))}
-                        </div>
+
+                            <span className="text-zinc-500 flex items-center gap-1 text-[11px]">
+                              <Clock className="w-3 h-3 text-zinc-500" />
+                              {post.readTime}
+                            </span>
+                          </div>
+
+                          {/* Title & Excerpt */}
+                          <Link href={`/blog/${post.slug}`} className="block group-hover:text-sky-400 transition-colors">
+                            <h3 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug">
+                              {post.title}
+                            </h3>
+                          </Link>
+
+                          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed line-clamp-3">
+                            {post.excerpt}
+                          </p>
+
+                          {/* Tags */}
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {post.tags.slice(0, 3).map((tag) => (
+                              <span
+                                key={tag}
+                                className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-400 border border-zinc-700/60"
+                              >
+                                <Tag className="w-2.5 h-2.5 text-zinc-500" />
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       </div>
 

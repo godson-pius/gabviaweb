@@ -54,7 +54,7 @@ function saveTranslationToStorage(conversationId: string, language: string, mess
 }
 
 export function useWebChat() {
-  const { user, keyPair, profile, deductPoints } = useAuth();
+  const { user, keyPair, profile, deductPoints, hasBackup } = useAuth();
   const [conversations, setConversations] = useState<ConversationWithDetails[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -501,32 +501,38 @@ export function useWebChat() {
       const fallbackKeys = currentUserId ? getPreviousPrivateKeys(currentUserId) : [];
 
       if (senderId === currentUserId) {
+        const otherId = activeConversation?.participants?.find((id) => id !== currentUserId);
+        const otherProfile = otherId ? (profilesMap[otherId] || participantProfilesRef.current[otherId] || profileCache[otherId]) : null;
         const senderPubKey = payload.senderPublicKey || currentKeyPair.publicKeyBase64;
+        const extraSelfPubs = [
+          currentKeyPair.publicKeyBase64,
+          otherProfile?.public_key,
+        ].filter((k): k is string => Boolean(k));
+
         let decrypted = decryptMessage(
           payload.senderContent,
           payload.senderNonce,
           senderPubKey,
           currentKeyPair.privateKeyUint8,
-          fallbackKeys
+          fallbackKeys,
+          extraSelfPubs
         );
 
         // Dual-channel fallback: If senderContent failed, try recipientContent using recipient's public key
         if (!decrypted && payload.recipientContent && payload.recipientNonce) {
-          const otherId = activeConversation?.participants?.find((id) => id !== currentUserId);
-          const otherProfile = otherId ? (profilesMap[otherId] || participantProfilesRef.current[otherId] || profileCache[otherId]) : null;
-          if (otherProfile?.public_key) {
-            decrypted = decryptMessage(
-              payload.recipientContent,
-              payload.recipientNonce,
-              otherProfile.public_key,
-              currentKeyPair.privateKeyUint8,
-              fallbackKeys
-            );
-          }
+          const recipientTryPub = otherProfile?.public_key || senderPubKey;
+          decrypted = decryptMessage(
+            payload.recipientContent,
+            payload.recipientNonce,
+            recipientTryPub,
+            currentKeyPair.privateKeyUint8,
+            fallbackKeys,
+            [senderPubKey, currentKeyPair.publicKeyBase64].filter((k): k is string => Boolean(k))
+          );
         }
 
         return {
-          plainContent: decrypted || "🔒 Decryption failed",
+          plainContent: decrypted || "Encrypted on an earlier device",
           isE2EE: true,
           decryptionFailed: !decrypted,
         };
@@ -549,12 +555,18 @@ export function useWebChat() {
           };
         }
 
+        const extraSenderPubs = [
+          senderProfile?.public_key,
+          payload.senderPublicKey,
+        ].filter((k): k is string => Boolean(k));
+
         let decrypted = decryptMessage(
           payload.recipientContent,
           payload.recipientNonce,
           senderPubKey,
           currentKeyPair.privateKeyUint8,
-          fallbackKeys
+          fallbackKeys,
+          extraSenderPubs
         );
 
         // Dual-channel fallback: If recipientContent failed, try senderContent
@@ -564,12 +576,13 @@ export function useWebChat() {
             payload.senderNonce,
             senderPubKey,
             currentKeyPair.privateKeyUint8,
-            fallbackKeys
+            fallbackKeys,
+            extraSenderPubs
           );
         }
 
         return {
-          plainContent: decrypted || "🔒 Decryption failed",
+          plainContent: decrypted || "Encrypted on an earlier device",
           isE2EE: true,
           decryptionFailed: !decrypted,
         };
@@ -813,8 +826,8 @@ export function useWebChat() {
       let changed = false;
       const next = prev.map((msg) => {
         if (!msg.is_e2ee || !msg.raw_content) return msg;
-        // If message is already successfully decrypted (doesn't start with lock icon and decryption hasn't failed), keep it
-        if (!msg.decryption_failed && !msg.content?.startsWith("🔒")) return msg;
+        // If message is already successfully decrypted, keep it
+        if (!msg.decryption_failed && msg.content !== "Encrypted on an earlier device" && !msg.content?.startsWith("🔒")) return msg;
 
         let { plainContent, decryptionFailed } = decryptWebMessage(
           msg.raw_content,
@@ -899,8 +912,8 @@ export function useWebChat() {
 
     // Direct Chat E2EE Encryption
     if (isDirect && keyPair) {
-      // Ensure sender's own public key is synced to Firestore so recipient can decrypt!
-      if (!profile?.public_key || profile.public_key !== keyPair.publicKeyBase64) {
+      // Only sync sender's own public key to Firestore if no conflicting server backup exists
+      if (!profile?.public_key || (!hasBackup && profile.public_key !== keyPair.publicKeyBase64)) {
         await setDoc(doc(db, "profiles", user.uid), { public_key: keyPair.publicKeyBase64 }, { merge: true }).catch(() => {});
       }
 

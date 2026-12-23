@@ -25,9 +25,12 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Profile } from "@/types/chat";
+import * as naclUtil from "tweetnacl-util";
 import {
+  archivePrivateKey,
   getOrGenerateKeyPair,
   getStoredKeyPair,
+  getPreviousPrivateKeys,
   deleteStoredKeyPair,
   encryptPrivateKeyForBackup,
   decryptPrivateKeyFromBackup,
@@ -163,10 +166,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (stored) {
           if (!isMounted) return;
           setKeyPair(stored);
+
+          // Never silently overwrite Firestore's public_key when a PIN backup already exists
+          // with a different public key (e.g. set up on Mobile). Prompt PIN recovery instead
+          // so Web and Mobile share the exact same active keypair.
+          if (hasValidBackup && profile?.public_key && profile.public_key !== stored.publicKeyBase64) {
+            setNeedsKeyRecovery(true);
+            return;
+          }
+
           setNeedsKeyRecovery(false);
 
-          // If Firestore is missing or mismatched with our active public_key, sync it
-          if (!profile?.public_key || profile.public_key !== stored.publicKeyBase64) {
+          if (!profile?.public_key || (!hasValidBackup && profile.public_key !== stored.publicKeyBase64)) {
             await setDoc(doc(db, "profiles", user!.uid), {
               public_key: stored.publicKeyBase64,
             }, { merge: true });
@@ -376,11 +387,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const setupBackup = async (pin: string) => {
     if (!user || !profile) return;
+    const cleanPin = pin.trim();
     const { privateKeyUint8, publicKeyBase64 } = await getOrGenerateKeyPair(user.uid);
-    const encrypted = encryptPrivateKeyForBackup(privateKeyUint8, pin, user.uid);
+    const encrypted = encryptPrivateKeyForBackup(privateKeyUint8, cleanPin, user.uid);
+    const primaryB64 = naclUtil.encodeBase64(privateKeyUint8);
+    const prevKeys = getPreviousPrivateKeys(user.uid).filter(
+      (k) => naclUtil.encodeBase64(k) !== primaryB64
+    );
+    const encryptedHistory = prevKeys.map((k) => encryptPrivateKeyForBackup(k, cleanPin, user.uid));
 
     await setDoc(doc(db, "profiles", user.uid), {
       encrypted_private_key: encrypted,
+      encrypted_key_history: encryptedHistory,
       public_key: publicKeyBase64,
       updated_at: new Date().toISOString(),
     }, { merge: true });
@@ -390,13 +408,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const recoverKeys = async (pin: string): Promise<boolean> => {
     if (!user || !profile?.encrypted_private_key) return false;
-    const decrypted = decryptPrivateKeyFromBackup(profile.encrypted_private_key, pin, user.uid);
+    const cleanPin = pin.trim();
+    const decrypted = decryptPrivateKeyFromBackup(profile.encrypted_private_key, cleanPin, user.uid);
     if (!decrypted) return false;
 
+    const primaryB64 = naclUtil.encodeBase64(decrypted);
+    const rawHistory = (profile as any)?.encrypted_key_history;
+    if (Array.isArray(rawHistory)) {
+      for (const encItem of rawHistory) {
+        if (typeof encItem === "string" && encItem.includes(":")) {
+          const histKey = decryptPrivateKeyFromBackup(encItem, cleanPin, user.uid);
+          if (histKey && naclUtil.encodeBase64(histKey) !== primaryB64) {
+            archivePrivateKey(histKey, user.uid);
+          }
+        }
+      }
+    }
+
     const publicKeyBase64 = await saveRecoveredPrivateKey(decrypted, user.uid);
-    // Explicitly sync the confirmed public key to Firestore
+    const mergedPrevKeys = getPreviousPrivateKeys(user.uid).filter(
+      (k) => naclUtil.encodeBase64(k) !== primaryB64
+    );
+    const mergedEncryptedHistory = mergedPrevKeys.map((k) =>
+      encryptPrivateKeyForBackup(k, cleanPin, user.uid)
+    );
+
     await setDoc(doc(db, "profiles", user.uid), {
       public_key: publicKeyBase64,
+      encrypted_key_history: mergedEncryptedHistory,
       updated_at: new Date().toISOString(),
     }, { merge: true });
     setKeyPair({ publicKeyBase64, privateKeyUint8: decrypted });

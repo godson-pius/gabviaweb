@@ -1,27 +1,27 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/context/AuthContext";
 import { Sparkles } from "@/components/ui/GabviaSparkIcon";
+import { useAuth } from "@/context/AuthContext";
 import {
+  AlertCircle,
   ArrowLeft,
-  Send,
-  CheckCircle2,
-  MessageSquare,
-  HelpCircle,
-  Mail,
-  Copy,
   Check,
-  Loader2,
-  ShieldCheck,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  AlertCircle,
+  Copy,
   ExternalLink,
+  HelpCircle,
+  Loader2,
+  Mail,
+  MessageSquare,
+  Send,
+  ShieldCheck,
 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
 
 const SUGGESTED_SUBJECTS = [
   "Translation Quality",
@@ -303,11 +303,10 @@ function SupportForm() {
                       key={item}
                       type="button"
                       onClick={() => setSubject(item)}
-                      className={`text-xs px-3 py-1.5 rounded-lg border transition-all ${
-                        subject === item
-                          ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-300 font-medium shadow-sm"
-                          : "border-white/10 bg-white/5 text-zinc-400 hover:text-white hover:border-white/20"
-                      }`}
+                      className={`text-xs px-3 py-1.5 rounded-lg border transition-all ${subject === item
+                        ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-300 font-medium shadow-sm"
+                        : "border-white/10 bg-white/5 text-zinc-400 hover:text-white hover:border-white/20"
+                        }`}
                     >
                       {item}
                     </button>

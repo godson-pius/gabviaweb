@@ -171,6 +171,23 @@ export function getPreviousPrivateKeys(userId?: string): Uint8Array[] {
 }
 
 /**
+ * Archives a private key into local history without changing the currently active key.
+ */
+export function archivePrivateKey(privateKey: Uint8Array, userId?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keyStr = naclUtil.encodeBase64(privateKey);
+    const histKey = `gabvia_e2ee_prev_keys_${userId || 'default'}`;
+    const raw = window.localStorage.getItem(histKey);
+    const history: string[] = raw ? JSON.parse(raw) : [];
+    if (!history.includes(keyStr)) {
+      history.push(keyStr);
+      window.localStorage.setItem(histKey, JSON.stringify(history.slice(-20)));
+    }
+  } catch {}
+}
+
+/**
  * Saves a recovered private key to local storage.
  */
 export async function saveRecoveredPrivateKey(privateKey: Uint8Array, userId?: string): Promise<string> {
@@ -185,7 +202,7 @@ export async function saveRecoveredPrivateKey(privateKey: Uint8Array, userId?: s
         const history: string[] = raw ? JSON.parse(raw) : [];
         if (!history.includes(prevKeyStr)) {
           history.push(prevKeyStr);
-          window.localStorage.setItem(histKey, JSON.stringify(history));
+          window.localStorage.setItem(histKey, JSON.stringify(history.slice(-20)));
         }
       } catch {}
     }
@@ -226,56 +243,64 @@ export function decryptMessage(
   nonceBase64: string,
   senderPublicKeyBase64: string,
   recipientPrivateKeyUint8: Uint8Array,
-  fallbackPrivateKeys?: Uint8Array[]
+  fallbackPrivateKeys?: Uint8Array[],
+  extraPublicKeys?: string[]
 ): string | null {
   try {
+    if (!cipherTextBase64 || !nonceBase64) return null;
     const encryptedMessage = naclUtil.decodeBase64(cipherTextBase64);
     const nonce = naclUtil.decodeBase64(nonceBase64);
-    const senderPubKeyUint8 = naclUtil.decodeBase64(senderPublicKeyBase64);
 
-    let decryptedMessage = nacl.box.open(
-      encryptedMessage,
-      nonce,
-      senderPubKeyUint8,
-      recipientPrivateKeyUint8
-    );
-
-    // If direct decryption failed, test if message was self-encrypted (senderContent)
-    if (!decryptedMessage) {
+    const candidatePubs: Uint8Array[] = [];
+    const seenPubs = new Set<string>();
+    const addPubStr = (pubStr?: string | null) => {
+      if (!pubStr || typeof pubStr !== 'string' || seenPubs.has(pubStr)) return;
       try {
-        const selfPubKey = nacl.box.keyPair.fromSecretKey(recipientPrivateKeyUint8).publicKey;
-        decryptedMessage = nacl.box.open(
-          encryptedMessage,
-          nonce,
-          selfPubKey,
-          recipientPrivateKeyUint8
-        );
+        const decoded = naclUtil.decodeBase64(pubStr);
+        if (decoded && decoded.length === 32) {
+          seenPubs.add(pubStr);
+          candidatePubs.push(decoded);
+        }
+      } catch {}
+    };
+
+    addPubStr(senderPublicKeyBase64);
+    if (extraPublicKeys && extraPublicKeys.length > 0) {
+      extraPublicKeys.forEach(addPubStr);
+    }
+
+    const candidatePrivs: Uint8Array[] = [recipientPrivateKeyUint8];
+    if (fallbackPrivateKeys && fallbackPrivateKeys.length > 0) {
+      const activeB64 = naclUtil.encodeBase64(recipientPrivateKeyUint8);
+      for (const fk of fallbackPrivateKeys) {
+        try {
+          if (fk && fk.length === 32 && naclUtil.encodeBase64(fk) !== activeB64) {
+            candidatePrivs.push(fk);
+          }
+        } catch {}
+      }
+    }
+
+    for (const priv of candidatePrivs) {
+      try {
+        const derivedPub = nacl.box.keyPair.fromSecretKey(priv).publicKey;
+        const derivedB64 = naclUtil.encodeBase64(derivedPub);
+        if (!seenPubs.has(derivedB64)) {
+          seenPubs.add(derivedB64);
+          candidatePubs.push(derivedPub);
+        }
       } catch {}
     }
 
-    if (!decryptedMessage && fallbackPrivateKeys && fallbackPrivateKeys.length > 0) {
-      for (const fallbackKey of fallbackPrivateKeys) {
-        // Try 1: with provided sender public key
+    let decryptedMessage: Uint8Array | null = null;
+    outer: for (const priv of candidatePrivs) {
+      for (const pub of candidatePubs) {
         try {
-          decryptedMessage = nacl.box.open(
-            encryptedMessage,
-            nonce,
-            senderPubKeyUint8,
-            fallbackKey
-          );
-          if (decryptedMessage) break;
-        } catch {}
-
-        // Try 2: with fallbackKey's own public key (self-encrypted)
-        try {
-          const fallbackPub = nacl.box.keyPair.fromSecretKey(fallbackKey).publicKey;
-          decryptedMessage = nacl.box.open(
-            encryptedMessage,
-            nonce,
-            fallbackPub,
-            fallbackKey
-          );
-          if (decryptedMessage) break;
+          const attempt = nacl.box.open(encryptedMessage, nonce, pub, priv);
+          if (attempt) {
+            decryptedMessage = attempt;
+            break outer;
+          }
         } catch {}
       }
     }
