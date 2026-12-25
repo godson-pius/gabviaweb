@@ -908,18 +908,21 @@ export async function generateAndPublishAutoNews(preferredTopic?: AutoNewsTopic)
     .map((p) => `${p.slug} ${p.title}`.toLowerCase())
     .join(" ");
 
-  // Rotate naturally across the 3x/week schedule (Mon: pain-relief, Wed: feature/use-case, Fri: pain-relief/security)
+  // Rotate naturally across the daily schedule:
+  // Sun: security | Mon/Thu/Sat: pain-relief | Tue/Fri: use-case | Wed: feature
   const day = new Date().getUTCDay();
+  const dailyTopicByDay: Record<number, "pain-relief" | "use-case" | "feature" | "security"> = {
+    0: "security",
+    1: "pain-relief",
+    2: "use-case",
+    3: "feature",
+    4: "pain-relief",
+    5: "use-case",
+    6: "pain-relief",
+  };
   const normalizedPreferred = normalizeRequestedTopic(preferredTopic);
   const targetTopic: "pain-relief" | "use-case" | "feature" | "security" =
-    normalizedPreferred ||
-    (day === 3
-      ? "feature"
-      : day === 5
-      ? existingPosts[0]?.categorySlug === "pain-relief"
-        ? "use-case"
-        : "pain-relief"
-      : "pain-relief");
+    normalizedPreferred || dailyTopicByDay[day] || "pain-relief";
 
   // Filter out briefs that already appear to have been published
   const isBriefUnused = (brief: GabviaContentBrief) => {
