@@ -6,16 +6,20 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 function isAuthorizedCron(request: NextRequest): boolean {
-  const cronSecret = process.env.CRON_SECRET;
+  const cronSecret = process.env.CRON_SECRET?.trim();
   const authHeader = request.headers.get("authorization") || "";
+  const isVercelCronHeader =
+    request.headers.get("x-vercel-cron") === "1" ||
+    (request.headers.get("user-agent") || "").toLowerCase().startsWith("vercel-cron/");
 
-  // Vercel Cron sends Authorization: Bearer <CRON_SECRET>
-  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
-    return true;
+  // When CRON_SECRET is configured, Vercel Cron sends Authorization: Bearer <CRON_SECRET>
+  if (cronSecret) {
+    return authHeader === `Bearer ${cronSecret}`;
   }
 
-  // Allow local development calls when CRON_SECRET isn't set
-  if (!cronSecret && process.env.NODE_ENV !== "production") {
+  // When CRON_SECRET is not configured in Vercel, allow genuine Vercel Cron requests
+  // (Vercel strips/overwrites x-vercel-cron on external requests) as well as local dev calls.
+  if (isVercelCronHeader || process.env.NODE_ENV !== "production") {
     return true;
   }
 

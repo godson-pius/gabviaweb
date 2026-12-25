@@ -506,6 +506,185 @@ function normalizeRequestedTopic(
 }
 
 // ============================================================================
+// AI JSON Completion with Multi-Model & Provider Fallback
+// ============================================================================
+
+function extractJsonObject(rawText: string): string {
+  const trimmed = rawText
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
+}
+
+async function generateBlogJsonWithFallback(prompt: string): Promise<string> {
+  const errors: string[] = [];
+
+  // 1. Try Gemini models (configured model first, then reliable fallbacks)
+  const geminiApiKey =
+    process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+  if (geminiApiKey) {
+    const configuredModel =
+      process.env.GEMINI_MODEL || process.env.NEXT_PUBLIC_GEMINI_MODEL;
+    const candidateModels = Array.from(
+      new Set(
+        [configuredModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(
+          (m): m is string => Boolean(m && m.trim())
+        )
+      )
+    );
+
+    for (const model of candidateModels) {
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey}`;
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.65,
+              maxOutputTokens: 8192,
+              responseMimeType: "application/json",
+            },
+          }),
+          cache: "no-store",
+        });
+
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => "");
+          errors.push(`Gemini(${model}) ${res.status}: ${errBody.slice(0, 140)}`);
+          continue;
+        }
+
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = json?.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text || "")
+          .join("")
+          .trim();
+
+        if (!rawText) {
+          errors.push(`Gemini(${model}): empty response`);
+          continue;
+        }
+
+        const extracted = extractJsonObject(rawText);
+        JSON.parse(extracted); // Validate complete JSON before accepting
+        return extracted;
+      } catch (err) {
+        errors.push(
+          `Gemini(${model}): ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    }
+  } else {
+    errors.push("GEMINI_API_KEY is not configured");
+  }
+
+  // 2. Fallback to OpenRouter if configured
+  const openRouterKey =
+    process.env.OPENROUTER_API_KEY || process.env.NEXT_PUBLIC_OPENROUTER_API_KEY;
+  if (openRouterKey) {
+    const openRouterModel =
+      process.env.OPENROUTER_MODEL ||
+      process.env.NEXT_PUBLIC_OPENROUTER_MODEL ||
+      "google/gemini-2.0-flash-001";
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${openRouterKey}`,
+          "HTTP-Referer": "https://gabvia.app",
+          "X-Title": "Gabvia Auto Blog",
+        },
+        body: JSON.stringify({
+          model: openRouterModel,
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.65,
+          max_tokens: 4096,
+          response_format: { type: "json_object" },
+        }),
+        cache: "no-store",
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const rawText = data?.choices?.[0]?.message?.content?.trim();
+        if (rawText) {
+          const extracted = extractJsonObject(rawText);
+          JSON.parse(extracted);
+          return extracted;
+        }
+        errors.push(`OpenRouter(${openRouterModel}): empty response`);
+      } else {
+        const errBody = await res.text().catch(() => "");
+        errors.push(`OpenRouter(${openRouterModel}) ${res.status}: ${errBody.slice(0, 140)}`);
+      }
+    } catch (err) {
+      errors.push(
+        `OpenRouter(${openRouterModel}): ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }
+
+  // 3. Fallback to OpenAI if configured
+  const openAiKey = process.env.OPENAI_API_KEY;
+  if (openAiKey) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${openAiKey}`,
+        },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.65,
+          max_tokens: 4096,
+          response_format: { type: "json_object" },
+        }),
+        cache: "no-store",
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const rawText = data?.choices?.[0]?.message?.content?.trim();
+        if (rawText) {
+          const extracted = extractJsonObject(rawText);
+          JSON.parse(extracted);
+          return extracted;
+        }
+        errors.push("OpenAI(gpt-4o-mini): empty response");
+      } else {
+        const errBody = await res.text().catch(() => "");
+        errors.push(`OpenAI(gpt-4o-mini) ${res.status}: ${errBody.slice(0, 140)}`);
+      }
+    } catch (err) {
+      errors.push(
+        `OpenAI(gpt-4o-mini): ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }
+
+  throw new Error(`All AI providers failed for auto-blog: ${errors.join(" | ")}`);
+}
+
+// ============================================================================
 // Gemini Gabvia-First Editorial Synthesis (Goal -> Pain Point -> Gabvia Solution)
 // ============================================================================
 
@@ -514,15 +693,6 @@ async function synthesizeGabviaPost(
   recentTitles: string[],
   fallbackTopic: "pain-relief" | "use-case" | "feature" | "security"
 ): Promise<BlogPost> {
-  const apiKey =
-    process.env.GEMINI_API_KEY ||
-    process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || process.env.NEXT_PUBLIC_GEMINI_MODEL || "gemini-2.5-flash";
-
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured on the server.");
-  }
-
   const now = new Date();
   const formattedDate = now.toLocaleDateString("en-US", {
     month: "long",
@@ -656,35 +826,7 @@ Return ONLY valid raw JSON (no markdown fences) matching this exact structure:
   ]
 }`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.65,
-        maxOutputTokens: 2800,
-        responseMimeType: "application/json",
-      },
-    }),
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => "");
-    throw new Error(`Gemini API returned ${res.status}: ${errBody.slice(0, 180)}`);
-  }
-
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!rawText) {
-    throw new Error("Gemini returned an empty blog response.");
-  }
-
-  const cleanedJson = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+  const cleanedJson = await generateBlogJsonWithFallback(prompt);
   const parsed = JSON.parse(cleanedJson) as {
     title: string;
     subtitle: string;
